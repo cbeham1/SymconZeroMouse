@@ -1,0 +1,12 @@
+{
+    "id": "{224BD23A-3DBD-4520-A822-BF0C58F38A32}",
+    "author": "Christian Castillo-Beham",
+    "name": "ZeroMOUSE",
+    "url": "https://github.com/cbeham1/SymconZeroMouse",
+    "compatibility": {
+        "version": "7.1"
+    },
+    "version": "1.0",
+    "build": 1,
+    "date": 0
+}

@@ -1,0 +1,17 @@
+{
+    "id": "{EDBF3184-C257-4A22-A734-366A3899DF8A}",
+    "name": "ZeroMOUSE",
+    "type": 3,
+    "vendor": "ZeroMOUSE",
+    "aliases": [
+        "ZeroMOUSE Beuteerkennung",
+        "ZeroMOUSE prey detection",
+        "Beuteerkennung Katzenklappe",
+        "Cat flap prey detection"
+    ],
+    "url": "https://github.com/cbeham1/SymconZeroMouse/blob/main/ZeroMouse/README.md",
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "ZMOUSE"
+}

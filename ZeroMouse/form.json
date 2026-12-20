@@ -1,0 +1,165 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "ZeroMOUSE account (the same as in the ZeroMOUSE app). There is no official API – the module uses the cloud interface of the app and can stop working after updates by the manufacturer."
+        },
+        {
+            "type": "ValidationTextBox",
+            "name": "Username",
+            "caption": "E-mail address"
+        },
+        {
+            "type": "PasswordTextBox",
+            "name": "Password",
+            "caption": "Password"
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "UpdateInterval",
+            "caption": "Update interval",
+            "suffix": "s",
+            "minimum": 30
+        },
+        {
+            "type": "CheckBox",
+            "name": "LoadImages",
+            "caption": "Load images of the last event and the last prey"
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Cooperation with other modules",
+            "items": [
+                {
+                    "type": "SelectInstance",
+                    "name": "SureFlapInstance",
+                    "caption": "SureFlap Connect (name of the cat)",
+                    "validModules": [
+                        "{93FE79DE-D3A8-4AF3-B6FE-BB9A9D66D184}"
+                    ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "The cat is taken from the cat profiles of the ZeroMOUSE app; if there is none, from SureFlap Connect (prey: the cat that is outside, passage: the cat whose location changed at that time)."
+                },
+                {
+                    "type": "SelectInstance",
+                    "name": "MessageInstance",
+                    "caption": "Message list (Meldungszentrale)",
+                    "validModules": [
+                        "{FC797F57-A6D7-4515-A937-4C2678FB9B57}"
+                    ]
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "MessagePrey",
+                    "caption": "Message on prey (orange)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "MessageOffline",
+                    "caption": "Message when offline (red) and online again (green)"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "OfflineMinutes",
+                    "caption": "Offline message after",
+                    "suffix": "min",
+                    "minimum": 1
+                },
+                {
+                    "type": "SelectInstance",
+                    "name": "AnnounceInstance",
+                    "caption": "Info Announcements Gateway (spoken announcement)",
+                    "validModules": [
+                        "{50DEABB2-DEC7-4478-AEC3-226C5C6C8138}"
+                    ]
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "AnnounceText",
+                    "caption": "Announcement on prey ({cat}, {time})",
+                    "width": "600px"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "AnnounceOffline",
+                    "caption": "Announcement when offline"
+                },
+                {
+                    "type": "Label",
+                    "caption": "The announcement on prey can be switched in the tile and with the variable \"Announce prey\". Output devices and quiet times are set in the gateway. For the scheduled announcements the module offers ZMOUSE_GetAnnouncement."
+                },
+                {
+                    "type": "SelectScript",
+                    "name": "NotifyScript",
+                    "caption": "Script on events ($_IPS: EVENT prey/offline/online, TEXT, CAT, TIME, INSTANCE)"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Advanced",
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "IntegratedFlap",
+                    "caption": "ZeroMOUSE cat flap with motor (entry and exit modes; not for the add-on on a microchip cat flap)"
+                },
+                {
+                    "type": "Select",
+                    "name": "TileTheme",
+                    "caption": "Tile design",
+                    "options": [
+                        {
+                            "caption": "Automatic",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Dark",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Light",
+                            "value": 2
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "RowLayout",
+            "items": [
+                {
+                    "type": "Button",
+                    "caption": "Test login",
+                    "onClick": "echo ZMOUSE_TestLogin($id);"
+                },
+                {
+                    "type": "Button",
+                    "caption": "Update now",
+                    "onClick": "ZMOUSE_Update($id);"
+                }
+            ]
+        }
+    ],
+    "status": [
+        {
+            "code": 201,
+            "icon": "inactive",
+            "caption": "Please enter e-mail address and password"
+        },
+        {
+            "code": 202,
+            "icon": "error",
+            "caption": "Login failed"
+        },
+        {
+            "code": 203,
+            "icon": "error",
+            "caption": "Cloud not reachable"
+        }
+    ]
+}
