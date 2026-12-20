@@ -14,6 +14,11 @@ Module for the **ZeroMOUSE** AI prey detection (add-on for microchip cat flaps s
 - **Message list (Meldungszentrale)**: prey (orange), offline (red), online again (green)
 - **Info Announcements Gateway**: spoken announcement on prey (can be switched in the tile), optionally when offline
 - Announcement interface `ZMOUSE_GetAnnouncement` for the scheduled **Info Announcements**
+- **Statistics** in the tile: prey per month, by time of day and per cat
+- **Push notification** on prey (can be switched in the tile) and optionally when offline; tapping opens the tile with the photo. Optionally via an own push script
+- **Night mode**: no spoken announcements in the set period
+- **SureFlap Connect**: optionally sets the flap to "only out" for X minutes after prey, then back to the previous mode
+- **Power watch**: switches the power supply of the ZeroMOUSE on again at once (max. 5 times per hour), red message
 - Optional script on events (`EVENT`, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Requirements
@@ -36,6 +41,7 @@ Module for the **ZeroMOUSE** AI prey detection (add-on for microchip cat flaps s
 | `ZMOUSE_GetAnnouncement(int $id, string $context)` | announcement interface v1 (JSON) |
 | `ZMOUSE_GetState(int $id)` | device, state and events as JSON |
 | `ZMOUSE_TestLogin(int $id)` | tests the login |
+| `ZMOUSE_RestoreFlap(int $id)` | sets the SureFlap back to the mode before the prey (normally by timer) |
 
 ## License
 CC BY-NC-SA 4.0 (see LICENSE). The cloud protocol follows JoergWall/zeromouse-homeassistant (MIT, Copyright (c) 2026 JoergWall).

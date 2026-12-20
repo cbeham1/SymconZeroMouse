@@ -88,6 +88,19 @@ class ZeroMouse extends IPSModule
         $this->RegisterPropertyInteger('TileTheme', 0);
         $this->RegisterPropertyString('DisplayName', '');
         $this->RegisterPropertyInteger('NotifyScript', 0);
+        // push notification (tap opens the tile with the photo), optionally via a script (e.g. a central push limiter)
+        $this->RegisterPropertyInteger('PushVisualization', 0);
+        $this->RegisterPropertyInteger('PushScript', 0);
+        $this->RegisterPropertyBoolean('PushOffline', true);
+        // night mode: no spoken announcements between NightFrom and NightTo
+        $this->RegisterPropertyBoolean('NightMode', false);
+        $this->RegisterPropertyString('NightFrom', '22:00');
+        $this->RegisterPropertyString('NightTo', '06:30');
+        // SureFlap: "only out" for some minutes after prey
+        $this->RegisterPropertyBoolean('FlapLock', false);
+        $this->RegisterPropertyInteger('FlapLockMinutes', 30);
+        // power watch: switches the power supply of the ZeroMOUSE back on
+        $this->RegisterPropertyInteger('PowerVariable', 0);
 
         $this->RegisterAttributeString('Tokens', '{}');
         $this->RegisterAttributeString('Aws', '{}');
@@ -104,6 +117,11 @@ class ZeroMouse extends IPSModule
         $this->RegisterAttributeBoolean('CloudReported', false);
         $this->RegisterAttributeInteger('ImageVersion', 0);
         $this->RegisterAttributeString('ImageEvents', '{}');
+        $this->RegisterAttributeString('PreyLog', '[]');
+        $this->RegisterAttributeString('Monthly', '[]');
+        $this->RegisterAttributeString('FlapRestore', '{}');
+        $this->RegisterAttributeString('PowerSwitches', '[]');
+        $this->RegisterTimer('FlapRestore', 0, 'ZMOUSE_RestoreFlap($_IPS[\'TARGET\']);');
 
         $this->RegisterTimer('Update', 0, 'ZMOUSE_Update($_IPS[\'TARGET\']);');
 
@@ -158,6 +176,25 @@ class ZeroMouse extends IPSModule
                 $this->SetValue('MessagePrey', $this->ReadPropertyBoolean('MessagePrey'));
             }
         }
+        // push on prey: switchable in the tile when a visualization or script is selected
+        $push = $this->PushOk();
+        $this->MaintainVariable('PushPrey', $this->Translate('Push on prey'), VARIABLETYPE_BOOLEAN, '~Switch', 27, $push);
+        if ($push) {
+            $this->EnableAction('PushPrey');
+            if (IPS_GetVariable($this->GetIDForIdent('PushPrey'))['VariableUpdated'] === 0) {
+                $this->SetValue('PushPrey', true);
+            }
+        }
+        // power watch: react at once when the power supply is switched off
+        foreach ($this->GetMessageList() as $sender => $messages) {
+            if (in_array(VM_UPDATE, $messages, true)) {
+                $this->UnregisterMessage($sender, VM_UPDATE);
+            }
+        }
+        $power = $this->ReadPropertyInteger('PowerVariable');
+        if ($power > 0 && IPS_VariableExists($power)) {
+            $this->RegisterMessage($power, VM_UPDATE);
+        }
         $this->RegisterVariableString('Device', $this->Translate('Device'), '', 30);
         $this->RegisterVariableInteger('LastUpdate', $this->Translate('Last update'), '~UnixTimestamp', 31);
 
@@ -183,6 +220,10 @@ class ZeroMouse extends IPSModule
     {
         if ($Message === IPS_KERNELSTARTED) {
             $this->ApplyChanges();
+            return;
+        }
+        if ($Message === VM_UPDATE && $SenderID === $this->ReadPropertyInteger('PowerVariable') && ($Data[0] ?? null) === false) {
+            $this->PowerOn($this->Translate('power supply was switched off'));
         }
     }
 
@@ -232,6 +273,7 @@ class ZeroMouse extends IPSModule
                 return;
             case 'AnnouncePrey':
             case 'MessagePrey':
+            case 'PushPrey':
                 $this->SetValue($Ident, (bool) $Value);
                 $this->UpdateTile();
                 return;
@@ -338,6 +380,33 @@ class ZeroMouse extends IPSModule
         return $this->Rest('PATCH', '/block-modes/?deviceID=' . rawurlencode($this->DeviceId()), ['blockModeOut' => $Mode, 'outOpenAt' => $open, 'outCloseAt' => $close], 'ExitMode', $Mode);
     }
 
+    /** Sets the SureFlap back to the lock mode it had before the prey (timer; only if it is still "only out"). */
+    public function RestoreFlap(): bool
+    {
+        $this->SetTimerInterval('FlapRestore', 0);
+        $restore = json_decode($this->ReadAttributeString('FlapRestore'), true) ?: [];
+        $this->WriteAttributeString('FlapRestore', '{}');
+        $instance = $this->ReadPropertyInteger('SureFlapInstance');
+        if (!isset($restore['id']) || !$this->SureFlapOk()) {
+            $this->UpdateTile();
+            return false;
+        }
+        $current = $this->FlapModes()[(int) $restore['id']] ?? null;
+        $ok = false;
+        if ($current === 2) {
+            try {
+                $ok = (bool) SUREFLAP_SetLockMode($instance, (int) $restore['id'], (int) $restore['mode']);
+            } catch (Throwable $e) {
+                $this->LogMessage('SureFlap: ' . $e->getMessage(), KL_WARNING);
+            }
+            $this->LogMessage(sprintf($this->Translate('SureFlap lock mode restored after prey: %s'), $ok ? 'OK' : $this->Translate('failed')), $ok ? KL_MESSAGE : KL_WARNING);
+        } else {
+            $this->LogMessage($this->Translate('SureFlap lock mode was changed in the meantime – not restored'), KL_MESSAGE);
+        }
+        $this->UpdateTile();
+        return $ok;
+    }
+
     /** Tests the login and returns the device found. */
     public function TestLogin(): string
     {
@@ -416,6 +485,11 @@ class ZeroMouse extends IPSModule
             $this->WriteAttributeString('Shadow', (string) json_encode($shadow));
             $this->ApplyShadow($shadow);
         }
+        // power watch: also check at every update (a missed change, e.g. after a restart)
+        $power = $this->ReadPropertyInteger('PowerVariable');
+        if ($power > 0 && IPS_VariableExists($power) && GetValue($power) === false) {
+            $this->PowerOn($this->Translate('power supply was off'));
+        }
 
         // events, newest first, pages back to the start of the day (max. 4 × 50)
         $today = mktime(0, 0, 0);
@@ -453,10 +527,19 @@ class ZeroMouse extends IPSModule
             $statistics = $this->Call($tokens, 'GET', '/statistics/' . rawurlencode((string) $device['id']));
             $list = $statistics['stats']['prey_monthly'] ?? $statistics['prey_monthly'] ?? [];
             $month = 0;
+            $monthly = [];
             foreach ((array) $list as $row) {
-                if (($row['period'] ?? '') === date('Y-m')) {
+                $period = (string) ($row['period'] ?? '');
+                if (preg_match('/^\d{4}-\d{2}$/', $period)) {
+                    $monthly[$period] = (int) ($row['value'] ?? 0);
+                }
+                if ($period === date('Y-m')) {
                     $month = (int) ($row['value'] ?? 0);
                 }
+            }
+            if ($monthly !== []) {
+                ksort($monthly);
+                $this->WriteAttributeString('Monthly', (string) json_encode(array_slice($monthly, -24, null, true)));
             }
             $this->SetValueIfChanged('PreyMonth', $month);
             $this->WriteAttributeInteger('LastStatistics', time());
@@ -534,6 +617,9 @@ class ZeroMouse extends IPSModule
             if ($this->ReadPropertyBoolean('AnnounceOffline')) {
                 $this->Say(sprintf($this->Translate('Attention: ZeroMOUSE has been offline since %s.'), $this->When($since)));
             }
+            if ($this->ReadPropertyBoolean('PushOffline') && $this->PushOk()) {
+                $this->Push($text);
+            }
             $this->Script('offline', $text, '', $since);
             $this->LogMessage('Offline ' . $this->When($since), KL_WARNING);
         } elseif ($online && $reported) {
@@ -600,6 +686,31 @@ class ZeroMouse extends IPSModule
         $list = array_slice($list, 0, self::KEEP_EVENTS);
         $this->WriteAttributeString('Events', (string) json_encode($list, JSON_UNESCAPED_UNICODE));
 
+        // prey log for the statistics (per cat, per time of day), kept for two years
+        $log = json_decode($this->ReadAttributeString('PreyLog'), true) ?: [];
+        $byId = [];
+        foreach ($log as $i => $entry) {
+            $byId[$entry['id']] = $i;
+        }
+        $changed = false;
+        foreach ($list as $e) {
+            if ($e['g'] !== 'prey' || $e['id'] === '') {
+                continue;
+            }
+            if (!isset($byId[$e['id']])) {
+                $log[] = ['id' => $e['id'], 't' => $e['t'], 'cat' => $e['cat']];
+                $changed = true;
+            } elseif ($log[$byId[$e['id']]]['cat'] === '' && $e['cat'] !== '') {
+                $log[$byId[$e['id']]]['cat'] = $e['cat'];
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $log = array_values(array_filter($log, fn ($entry) => $entry['t'] > time() - 2 * 366 * 86400));
+            usort($log, fn ($a, $b) => $a['t'] <=> $b['t']);
+            $this->WriteAttributeString('PreyLog', (string) json_encode(array_slice($log, -1000), JSON_UNESCAPED_UNICODE));
+        }
+
         $this->SetValueIfChanged('PreyToday', $prey);
         $this->SetValueIfChanged('InToday', $in);
         $this->SetValueIfChanged('OutToday', $out);
@@ -647,7 +758,16 @@ class ZeroMouse extends IPSModule
         $cat = $event['cat'] !== '' ? $event['cat'] : $this->Translate('a cat');
         $time = date('H:i', $event['t']);
         $text = sprintf($this->Translate('%s brought prey at %s – flap blocked.'), $cat, $time);
+        if ($this->ReadPropertyBoolean('FlapLock')) {
+            $until = $this->LockFlap();
+            if ($until > 0) {
+                $text .= ' ' . sprintf($this->Translate('SureFlap "only out" until %s.'), date('H:i', $until));
+            }
+        }
         $this->LogMessage($text, KL_NOTIFY);
+        if ($this->PushOk() && $this->GetValue('PushPrey') === true) {
+            $this->Push($text);
+        }
         if ($this->MessageListOk() && $this->GetValue('MessagePrey') === true) {
             $this->Message($text . ' [' . $this->Translate('PREY') . ']', 4, 2 * 86400);
         }
@@ -700,6 +820,10 @@ class ZeroMouse extends IPSModule
         if (!$this->GatewayOk() || !function_exists('INFOG_Say')) {
             return;
         }
+        if ($this->IsNight()) {
+            $this->LogMessage($this->Translate('Night mode: no announcement') . ' – ' . $text, KL_MESSAGE);
+            return;
+        }
         try {
             INFOG_Say($this->ReadPropertyInteger('AnnounceInstance'), $text);
         } catch (Throwable $e) {
@@ -725,6 +849,173 @@ class ZeroMouse extends IPSModule
     {
         $instance = $this->ReadPropertyInteger('AnnounceInstance');
         return $instance > 0 && IPS_InstanceExists($instance) && IPS_GetInstance($instance)['ModuleInfo']['ModuleID'] === self::GATEWAY_MODULE;
+    }
+
+    private function PushOk(): bool
+    {
+        $script = $this->ReadPropertyInteger('PushScript');
+        $visualization = $this->ReadPropertyInteger('PushVisualization');
+        return ($script > 0 && IPS_ScriptExists($script)) || ($visualization > 0 && IPS_InstanceExists($visualization));
+    }
+
+    /** Push notification; tapping it opens the tile of this instance (photo). With a push script the script sends it. */
+    private function Push(string $text): void
+    {
+        $title = trim($this->ReadPropertyString('DisplayName'));
+        if ($title === '') {
+            $title = IPS_GetName($this->InstanceID);
+        }
+        $visualization = $this->ReadPropertyInteger('PushVisualization');
+        $script = $this->ReadPropertyInteger('PushScript');
+        try {
+            if ($script > 0 && IPS_ScriptExists($script)) {
+                IPS_RunScriptEx($script, ['VISU' => $visualization, 'TITLE' => $title, 'TEXT' => $text, 'ICON' => 'Warning',
+                    'TARGET'                     => $this->InstanceID, 'INSTANCE' => $this->InstanceID, 'EVENT' => 'push']);
+            } elseif ($visualization > 0 && IPS_InstanceExists($visualization) && function_exists('VISU_PostNotification')) {
+                @VISU_PostNotification($visualization, $title, $text, 'Warning', $this->InstanceID);
+            }
+        } catch (Throwable $e) {
+            $this->LogMessage('Push: ' . $e->getMessage(), KL_WARNING);
+        }
+    }
+
+    private function IsNight(): bool
+    {
+        if (!$this->ReadPropertyBoolean('NightMode')) {
+            return false;
+        }
+        $minutes = function (string $time): ?int
+        {
+            return preg_match('/^(\d{1,2}):(\d{2})$/', trim($time), $m) ? ((int) $m[1] * 60 + (int) $m[2]) % 1440 : null;
+        };
+        $from = $minutes($this->ReadPropertyString('NightFrom'));
+        $to = $minutes($this->ReadPropertyString('NightTo'));
+        if ($from === null || $to === null || $from === $to) {
+            return false;
+        }
+        $now = (int) date('G') * 60 + (int) date('i');
+        return $from < $to ? ($now >= $from && $now < $to) : ($now >= $from || $now < $to);
+    }
+
+    private function SureFlapOk(): bool
+    {
+        $instance = $this->ReadPropertyInteger('SureFlapInstance');
+        return $instance > 0 && IPS_InstanceExists($instance) && function_exists('SUREFLAP_GetState') && function_exists('SUREFLAP_SetLockMode');
+    }
+
+    /** Lock modes of the SureFlap cat flaps: device ID => mode (0 open, 1 only in, 2 only out, 3 locked). */
+    private function FlapModes(): array
+    {
+        try {
+            $state = json_decode((string) SUREFLAP_GetState($this->ReadPropertyInteger('SureFlapInstance')), true) ?: [];
+        } catch (Throwable $e) {
+            return [];
+        }
+        $modes = [];
+        foreach ($state['devices'] ?? [] as $device) {
+            if (isset($device['id'], $device['lock'])) {
+                $modes[(int) $device['id']] = (int) $device['lock'];
+            }
+        }
+        return $modes;
+    }
+
+    /** After prey: SureFlap "only out" for FlapLockMinutes, then back to the previous mode. Returns the end time or 0. */
+    private function LockFlap(): int
+    {
+        if (!$this->SureFlapOk()) {
+            return 0;
+        }
+        $restore = json_decode($this->ReadAttributeString('FlapRestore'), true) ?: [];
+        $modes = $this->FlapModes();
+        $id = isset($restore['id']) ? (int) $restore['id'] : (int) (array_key_first($modes) ?? 0);
+        if ($id === 0 || !isset($modes[$id])) {
+            return 0;
+        }
+        $minutes = max(1, $this->ReadPropertyInteger('FlapLockMinutes'));
+        $until = time() + $minutes * 60;
+        if (!isset($restore['id'])) {
+            if ($modes[$id] === 2 || $modes[$id] === 3) {
+                return 0; // already "only out" or locked: nothing to do, nothing to restore
+            }
+            try {
+                if (!SUREFLAP_SetLockMode($this->ReadPropertyInteger('SureFlapInstance'), $id, 2)) {
+                    return 0;
+                }
+            } catch (Throwable $e) {
+                $this->LogMessage('SureFlap: ' . $e->getMessage(), KL_WARNING);
+                return 0;
+            }
+            $restore = ['id' => $id, 'mode' => $modes[$id]];
+        }
+        $restore['until'] = $until;
+        $this->WriteAttributeString('FlapRestore', (string) json_encode($restore));
+        $this->SetTimerInterval('FlapRestore', $minutes * 60 * 1000);
+        return $until;
+    }
+
+    /** Power watch: switches the power supply back on (max. 5 times per hour). */
+    private function PowerOn(string $reason): void
+    {
+        $variable = $this->ReadPropertyInteger('PowerVariable');
+        if ($variable <= 0 || !IPS_VariableExists($variable)) {
+            return;
+        }
+        $switches = array_values(array_filter(json_decode($this->ReadAttributeString('PowerSwitches'), true) ?: [], fn ($t) => $t > time() - 3600));
+        if (count($switches) >= 5) {
+            if (count($switches) === 5) {
+                $switches[] = time();
+                $this->WriteAttributeString('PowerSwitches', (string) json_encode($switches));
+                $this->Message($this->Translate('Power supply of the ZeroMOUSE was switched off 5 times within an hour – power watch paused for this hour.') . ' [' . $this->Translate('FAULT') . ']', 1, 7 * 86400);
+            }
+            return;
+        }
+        $switches[] = time();
+        $this->WriteAttributeString('PowerSwitches', (string) json_encode($switches));
+        try {
+            RequestAction($variable, true);
+            $ok = true;
+        } catch (Throwable $e) {
+            $ok = false;
+            $this->LogMessage('Power watch: ' . $e->getMessage(), KL_WARNING);
+        }
+        $text = sprintf($this->Translate('Power watch: %s – switched on again.'), $reason) . ($ok ? '' : ' ' . $this->Translate('Switching failed!'));
+        $this->LogMessage($text, KL_WARNING);
+        $this->Message($text . ' [' . $this->Translate('POWER') . ']', 1, 2 * 86400);
+    }
+
+    /** Statistics for the tile: prey per month (cloud, otherwise own log), per hour and per cat (own log). */
+    private function PreyStatistics(): array
+    {
+        $log = json_decode($this->ReadAttributeString('PreyLog'), true) ?: [];
+        $cloud = json_decode($this->ReadAttributeString('Monthly'), true) ?: [];
+        $months = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $key = date('Y-m', mktime(0, 0, 0, (int) date('n') - $i, 1));
+            $months[$key] = $cloud[$key] ?? null;
+        }
+        $own = array_fill_keys(array_keys($months), 0);
+        $hours = array_fill(0, 24, 0);
+        $cats = [];
+        foreach ($log as $entry) {
+            $key = date('Y-m', (int) $entry['t']);
+            if (isset($own[$key])) {
+                $own[$key]++;
+            }
+            $hours[(int) date('G', (int) $entry['t'])]++;
+            $name = (string) $entry['cat'] !== '' ? (string) $entry['cat'] : '?';
+            $cats[$name] = ($cats[$name] ?? 0) + 1;
+        }
+        $list = [];
+        foreach ($months as $key => $value) {
+            $list[] = [$key, $value ?? $own[$key]];
+        }
+        arsort($cats);
+        $catList = [];
+        foreach ($cats as $name => $count) {
+            $catList[] = [$name, $count];
+        }
+        return ['months' => $list, 'hours' => $hours, 'cats' => $catList, 'logged' => count($log), 'since' => $log === [] ? 0 : (int) $log[0]['t']];
     }
 
     // ---------------------------------------------------------------- commands
@@ -1191,13 +1482,17 @@ class ZeroMouse extends IPSModule
         foreach (['Online', 'Offline', 'since', 'Prey block', 'On', 'Off', 'When undecidable', 'Lock time after prey', 'Announce prey', 'Today', 'Entries', 'Exits',
             'Prey', 'This month', 'Last prey', 'Last event', 'Recent events', 'No data yet', 'Updated', 'Data outdated', 'Entry', 'Exit', 'Settings', 'No prey today',
             'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat',
-            'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected', 'Prey message', 'Orange message in the message list'] as $text) {
+            'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected', 'Prey message', 'Orange message in the message list',
+            'Push on prey', 'Tap opens this tile with the photo', 'Statistics', 'Prey per month', 'Prey by time of day', 'Prey per cat', 'logged since', 'no prey logged yet',
+            'SureFlap only out until', 'Night mode', 'no announcements'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
         $display = trim($this->ReadPropertyString('DisplayName'));
         return ['device'  => $display !== '' ? $display : ($device['name'] ?? ''), 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
             'preyBlock'   => $get('PreyBlock'), 'undecidable' => $get('Undecidable'), 'blockTime' => $get('PreyBlockTime'), 'blockTimes' => self::PREY_BLOCK_TIMES,
-            'announce'    => $get('AnnouncePrey'), 'message' => $get('MessagePrey'), 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
+            'announce'    => $get('AnnouncePrey'), 'message' => $get('MessagePrey'), 'push' => $get('PushPrey'),
+            'stats'       => $this->PreyStatistics(), 'flapUntil' => (int) ((json_decode($this->ReadAttributeString('FlapRestore'), true) ?: [])['until'] ?? 0),
+            'night'       => $this->ReadPropertyBoolean('NightMode') ? [$this->ReadPropertyString('NightFrom'), $this->ReadPropertyString('NightTo'), $this->IsNight()] : null, 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
             'today'       => ['in' => $get('InToday'), 'out' => $get('OutToday'), 'prey' => $get('PreyToday')], 'month' => $get('PreyMonth'),
             'events'      => $events, 'eventImage' => $done['EventImage'] ?? '', 'preyImage' => $done['PreyImage'] ?? '',
             'images'      => $withImages ? ['event' => $this->ImageData('EventImage'), 'prey' => $this->ImageData('PreyImage')] : null,

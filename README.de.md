@@ -14,6 +14,11 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - **Meldungszentrale**: Beute (orange), offline (rot), wieder online (grün)
 - **Infodurchsagen-Zentrale**: Durchsage bei Beute (in der Kachel schaltbar), optional bei offline
 - Durchsage-Schnittstelle `ZMOUSE_GetAnnouncement` für die geplanten **Infodurchsagen**
+- **Statistik** in der Kachel: Beute je Monat, nach Uhrzeit und je Katze
+- **Push-Benachrichtigung** bei Beute (in der Kachel schaltbar) und optional bei offline; Tippen öffnet die Kachel mit dem Foto. Wahlweise über ein eigenes Push-Skript
+- **Nachtmodus**: keine Durchsagen im eingestellten Zeitraum
+- **SureFlap Connect**: optional nach Beute die Klappe für X Minuten auf „nur raus“, danach zurück auf den vorherigen Modus
+- **Stromwächter**: schaltet die Stromversorgung der ZeroMOUSE sofort wieder ein (höchstens 5-mal pro Stunde), rote Meldung
 - Optional Skript bei Ereignissen (`EVENT`, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Voraussetzungen
@@ -21,7 +26,7 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - ZeroMOUSE-Konto ohne Zwei-Faktor-Anmeldung
 
 ## Einrichtung
-1. Modul aus dem Module Store installieren, Instanz **ZeroMOUSE** anlegen.
+1. Modul aus dem Module Store installieren, Instanz **ZeroMOUSE Beuteerkennung** anlegen.
 2. E-Mail-Adresse und Passwort der ZeroMOUSE-App eintragen, optional SureFlap Connect, Meldungsliste und Durchsagen-Zentrale wählen.
 3. Instanz in die Kachel-Visualisierung aufnehmen.
 

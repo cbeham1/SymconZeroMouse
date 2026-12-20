@@ -88,6 +88,22 @@ html,body{margin:0!important;height:100%;background:transparent;overflow:hidden}
 .zm-ev em{font-style:normal;color:var(--sub);font-size:.88em;white-space:nowrap}
 .zm-ev.zm-prey span{color:var(--bad);font-weight:650}
 
+/* statistics */
+.zm-st{padding:.8em 1em;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.8fr);gap:1.2em}
+@container (max-width:640px){.zm-st{grid-template-columns:1fr}}
+.zm-st h4{margin:0 0 .5em;font-size:.78em;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--sub)}
+.zm-bars{display:flex;align-items:flex-end;gap:.25em;height:5.5em}
+.zm-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:.2em}
+.zm-bar i{display:block;width:100%;border-radius:.3em .3em .1em .1em;background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 45%,transparent));min-height:2px}
+.zm-bar b{font-size:.62em;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.zm-bar span{font-size:.6em;color:var(--sub);white-space:nowrap}
+.zm-cat{display:flex;align-items:center;gap:.6em;padding:.3em 0;font-size:.9em}
+.zm-cat span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zm-cat em{font-style:normal;font-weight:700;color:var(--bad);font-variant-numeric:tabular-nums}
+.zm-cat div{flex:2;height:.45em;border-radius:1em;background:var(--glass2);overflow:hidden}
+.zm-cat div i{display:block;height:100%;background:var(--bad);border-radius:1em}
+.zm-note{font-size:.72em;color:var(--sub);margin-top:.4em}
+
 .zm-banner{padding:.6em 1em;display:flex;gap:.6em;align-items:center;border-color:color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,var(--glass));font-weight:600;font-size:.92em}
 .zm-ft{font-size:.72em;color:var(--sub);text-align:right}
 </style>
@@ -184,7 +200,8 @@ function settings() {
   h += row(ICON.help, 'var(--warn)', 'When undecidable', '', seg('Undecidable', 'undecidable', [[0, 'Smart', 'var(--blue)'], [1, 'Always open', 'var(--ok)'], [2, 'Always block', 'var(--bad)']]));
   h += row(ICON.timer, 'var(--blue)', 'Lock time after prey', '', idx < 0 && bt ? step : step);
   if (D.message !== null && D.message !== undefined) h += row(ICON.bell, 'var(--warn)', 'Prey message', T('Orange message in the message list'), sw('MessagePrey', 'message'));
-  if (D.announce !== null && D.announce !== undefined) h += row(ICON.speaker, 'var(--accent)', 'Announce prey', '', sw('AnnouncePrey', 'announce'));
+  if (D.push !== null && D.push !== undefined) h += row(ICON.bell, 'var(--bad)', 'Push on prey', T('Tap opens this tile with the photo'), sw('PushPrey', 'push'));
+  if (D.announce !== null && D.announce !== undefined) h += row(ICON.speaker, 'var(--accent)', 'Announce prey', D.night ? T('Night mode') + ' ' + D.night[0] + '–' + D.night[1] + ': ' + T('no announcements') : '', sw('AnnouncePrey', 'announce'));
   if (D.entry !== null && D.entry !== undefined) h += row(ICON.door, 'var(--ok)', 'Entry', '', seg('EntryMode', 'entry', [[0, 'Free entry', 'var(--ok)'], [1, 'Block prey', 'var(--blue)'], [2, 'Face detection', 'var(--warn)'], [3, 'Locked', 'var(--bad)']]));
   if (D.exit !== null && D.exit !== undefined) h += row(ICON.door, 'var(--blue)', 'Exit', '', seg('ExitMode', 'exit', [[0, 'Open', 'var(--ok)'], [1, 'Locked', 'var(--bad)'], [2, 'Time based', 'var(--blue)']]));
   return '<div class="zm-card zm-set">' + h + '</div>';
@@ -203,12 +220,30 @@ function timeline() {
   return h + '</div>';
 }
 
+function stats() {
+  const s = D.stats;
+  if (!s) return '';
+  const bars = (list, c, label) => { const max = Math.max(1, ...list.map(x => x[1] || 0));
+    return '<div class="zm-bars">' + list.map(x => '<div class="zm-bar" style="--c:' + c + '">' + (x[1] ? '<b>' + x[1] + '</b>' : '') + '<i style="height:' + Math.round((x[1] || 0) / max * 78) + '%"></i><span>' + esc(label(x[0])) + '</span></div>').join('') + '</div>'; };
+  const mon = k => new Date(k + '-01T12:00:00').toLocaleDateString([], {month: 'short'}).replace('.', '');
+  let h = '<div class="zm-card zm-st zm-full"><div><h4>' + esc(T('Prey per month')) + '</h4>' + bars(s.months, 'var(--bad)', mon) + '</div>';
+  const hours = []; for (let i = 0; i < 24; i += 2) hours.push([i, (s.hours[i] || 0) + (s.hours[i + 1] || 0)]);
+  h += '<div><h4>' + esc(T('Prey by time of day')) + '</h4>' + bars(hours, 'var(--warn)', x => x % 6 === 0 ? x + 'h' : '') + '</div>';
+  h += '<div><h4>' + esc(T('Prey per cat')) + '</h4>';
+  if (!s.cats.length) h += '<div class="zm-note">' + esc(T('no prey logged yet')) + '</div>';
+  const top = Math.max(1, ...s.cats.map(c => c[1]));
+  for (const c of s.cats.slice(0, 5)) h += '<div class="zm-cat"><span>' + esc(c[0] === '?' ? T('unknown cat') : c[0]) + '</span><div><i style="width:' + Math.round(c[1] / top * 100) + '%"></i></div><em>' + c[1] + '</em></div>';
+  if (s.since) h += '<div class="zm-note">' + esc(T('logged since')) + ' ' + esc(new Date(s.since * 1000).toLocaleDateString()) + '</div>';
+  return h + '</div></div>';
+}
+
 function render() {
   if (!D) return;
   let h = head();
   if (D.error) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--bad)">⚠ ' + esc(D.error) + '</div>';
   else if (D.last && D.stale && now() - D.last > D.stale) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--warn)">⚠ ' + esc(T('Data outdated')) + ' · ' + esc(T('Updated')) + ' ' + esc(when(D.last)) + '</div>';
-  h += kpis() + photo() + '<div class="zm-side">' + settings() + timeline() + '</div>';
+  if (D.flapUntil && D.flapUntil > now()) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--warn)">🔒 ' + esc(T('SureFlap only out until')) + ' ' + esc(hm(D.flapUntil)) + '</div>';
+  h += kpis() + photo() + '<div class="zm-side">' + settings() + timeline() + '</div>' + stats();
   if (D.last) h += '<div class="zm-ft zm-full">' + esc(T('Updated')) + ' ' + esc(hm(D.last)) + '</div>';
   $('zmin').innerHTML = h;
 }

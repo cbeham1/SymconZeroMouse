@@ -43,6 +43,19 @@
                     "caption": "The cat is taken from the cat profiles of the ZeroMOUSE app; if there is none, from SureFlap Connect (prey: the cat that is outside, passage: the cat whose location changed at that time)."
                 },
                 {
+                    "type": "CheckBox",
+                    "name": "FlapLock",
+                    "caption": "After prey set the SureFlap to \"only out\" (then back to the previous mode)"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "FlapLockMinutes",
+                    "caption": "Duration \"only out\"",
+                    "suffix": "min",
+                    "minimum": 1,
+                    "maximum": 1440
+                },
+                {
                     "type": "SelectInstance",
                     "name": "MessageInstance",
                     "caption": "Message list (Meldungszentrale)",
@@ -94,6 +107,68 @@
                     "type": "SelectScript",
                     "name": "NotifyScript",
                     "caption": "Script on events ($_IPS: EVENT prey/offline/online, TEXT, CAT, TIME, INSTANCE)"
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Push notification and night mode",
+            "items": [
+                {
+                    "type": "SelectInstance",
+                    "name": "PushVisualization",
+                    "caption": "Tile visualization for push notifications"
+                },
+                {
+                    "type": "SelectScript",
+                    "name": "PushScript",
+                    "caption": "Instead: push script ($_IPS: VISU, TITLE, TEXT, ICON, TARGET, INSTANCE)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "PushOffline",
+                    "caption": "Push notification also when offline"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Push on prey can be switched in the tile. Tapping the notification opens the tile of this instance with the photo."
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "NightMode",
+                    "caption": "Night mode: no spoken announcements (message and push stay)"
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "NightFrom",
+                            "caption": "from (HH:MM)",
+                            "validate": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+                        },
+                        {
+                            "type": "ValidationTextBox",
+                            "name": "NightTo",
+                            "caption": "to (HH:MM)",
+                            "validate": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Power watch",
+            "items": [
+                {
+                    "type": "SelectVariable",
+                    "name": "PowerVariable",
+                    "caption": "Switch variable of the power supply (empty = off)"
+                },
+                {
+                    "type": "Label",
+                    "caption": "If the power supply of the ZeroMOUSE is switched off, the module switches it on again at once (max. 5 times per hour) and writes a red message."
                 }
             ]
         },
