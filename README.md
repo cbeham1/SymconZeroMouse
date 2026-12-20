@@ -10,7 +10,7 @@ Module for the **ZeroMOUSE** AI prey detection (add-on for microchip cat flaps s
 - Online state of the device, last event (prey, no prey, undecidable, went out …) with image, last prey with image
 - Prey today / this month, entries and exits today, list of the recent events in the tile
 - Settings (tile and variables): prey block on/off, behaviour when undecidable, lock time after prey; with the ZeroMOUSE cat flap also entry and exit mode
-- Name of the cat: cat profiles of the ZeroMOUSE app, otherwise from **SureFlap Connect**
+- Name of the cat: cat profiles of the ZeroMOUSE app, otherwise from **SureFlap Connect** (cats outside for more than 24 h are not assigned)
 - **Message list (Meldungszentrale)**: prey (orange), offline (red), online again (green)
 - **Info Announcements Gateway**: spoken announcement on prey (can be switched in the tile), optionally when offline
 - Announcement interface `ZMOUSE_GetAnnouncement` for the scheduled **Info Announcements**

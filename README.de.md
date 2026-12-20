@@ -10,7 +10,7 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - Online-Status, letztes Ereignis (Beute, ohne Beute, unklar, rausgegangen …) mit Bild, letzte Beute mit Bild
 - Beute heute / diesen Monat, Durchgänge rein/raus heute, Liste der letzten Ereignisse in der Kachel
 - Einstellungen (Kachel und Variablen): Beute-Sperre ein/aus, Verhalten bei unklarer Erkennung, Sperrzeit nach Beute; bei der ZeroMOUSE-Klappe auch Eingang/Ausgang
-- Name der Katze: Katzenprofile der ZeroMOUSE-App, sonst aus **SureFlap Connect**
+- Name der Katze: Katzenprofile der ZeroMOUSE-App, sonst aus **SureFlap Connect** (Katzen, die länger als 24 h draußen sind, werden nicht zugeordnet)
 - **Meldungszentrale**: Beute (orange), offline (rot), wieder online (grün)
 - **Infodurchsagen-Zentrale**: Durchsage bei Beute (in der Kachel schaltbar), optional bei offline
 - Durchsage-Schnittstelle `ZMOUSE_GetAnnouncement` für die geplanten **Infodurchsagen**

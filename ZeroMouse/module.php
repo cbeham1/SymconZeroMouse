@@ -64,6 +64,7 @@ class ZeroMouse extends IPSModule
     private const MAX_BACKOFF = 900;
     private const FRESH = 900;          // only events younger than 15 min are reported
     private const STATISTICS_EVERY = 1800;
+    private const CAT_OUTSIDE_MAX = 86400;
     private const DEVICE_EVERY = 3600;
     private const FAILURES_REPORT = 10;
     private const KEEP_EVENTS = 30;
@@ -794,7 +795,9 @@ class ZeroMouse extends IPSModule
             $where = (int) ($pet['where'] ?? 0);
             $since = (int) ($pet['since'] ?? 0);
             $near = $since > 0 && abs($since - $time) <= 300;
-            if (in_array($group, ['prey', 'undecidable'], true) ? $where === 2 && $since <= $time + 60 : (($group === 'out') === ($where === 2) && $near)) {
+            // pets outside for more than 24 h (e.g. missing or deceased) are not assigned
+            $outside = $where === 2 && $since > 0 && $since <= $time + 60 && $time - $since <= self::CAT_OUTSIDE_MAX;
+            if (in_array($group, ['prey', 'undecidable'], true) ? $outside : (($group === 'out') === ($where === 2) && $near)) {
                 $names[] = (string) $pet['name'];
             }
         }
