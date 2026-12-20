@@ -380,7 +380,7 @@ class ZeroMouse extends IPSModule
     public function GetState(): string
     {
         return (string) json_encode(['device' => json_decode($this->ReadAttributeString('Device'), true) ?: [], 'state' => $this->ShadowState(),
-            'connected'                      => $this->GetValue('Online'), 'events' => $this->Events()], JSON_UNESCAPED_UNICODE);
+            'connected'                       => $this->GetValue('Online'), 'events' => $this->Events()], JSON_UNESCAPED_UNICODE);
     }
 
     // ---------------------------------------------------------------- update
@@ -855,7 +855,7 @@ class ZeroMouse extends IPSModule
         if (!empty($tokens['refresh'])) {
             try {
                 $result = $this->Aws('cognito-idp', 'AWSCognitoIdentityProviderService.InitiateAuth', ['AuthFlow' => 'REFRESH_TOKEN_AUTH', 'ClientId' => self::CLIENT_ID,
-                    'AuthParameters'                                                                          => ['REFRESH_TOKEN' => $tokens['refresh']]]);
+                    'AuthParameters'                                                                              => ['REFRESH_TOKEN' => $tokens['refresh']]]);
                 return $this->StoreTokens($result['AuthenticationResult'] ?? [], (string) $tokens['refresh']);
             } catch (Throwable $e) {
                 $this->SendDebug('Refresh', $e->getMessage(), 0);
@@ -910,7 +910,7 @@ class ZeroMouse extends IPSModule
         } while (gmp_cmp($bigA, 0) === 0);
 
         $first = $this->Aws('cognito-idp', 'AWSCognitoIdentityProviderService.InitiateAuth', ['AuthFlow' => 'USER_SRP_AUTH', 'ClientId' => self::CLIENT_ID,
-            'AuthParameters'                                                                         => ['USERNAME' => $user, 'SRP_A' => gmp_strval($bigA, 16)]]);
+            'AuthParameters'                                                                             => ['USERNAME' => $user, 'SRP_A' => gmp_strval($bigA, 16)]]);
         if (($first['ChallengeName'] ?? '') !== 'PASSWORD_VERIFIER') {
             throw new Exception('Unexpected challenge ' . ($first['ChallengeName'] ?? '-'));
         }
@@ -931,8 +931,8 @@ class ZeroMouse extends IPSModule
         $signature = base64_encode(hash_hmac('sha256', $pool . $userId . base64_decode((string) $p['SECRET_BLOCK']) . $timestamp, $hkdf, true));
 
         $second = $this->Aws('cognito-idp', 'AWSCognitoIdentityProviderService.RespondToAuthChallenge', ['ClientId' => self::CLIENT_ID, 'ChallengeName' => 'PASSWORD_VERIFIER',
-            'ChallengeResponses'                                                                              => ['TIMESTAMP' => $timestamp, 'USERNAME' => $userId,
-                'PASSWORD_CLAIM_SECRET_BLOCK'                                                                 => (string) $p['SECRET_BLOCK'], 'PASSWORD_CLAIM_SIGNATURE' => $signature]]);
+            'ChallengeResponses'                                                                                    => ['TIMESTAMP' => $timestamp, 'USERNAME' => $userId,
+                'PASSWORD_CLAIM_SECRET_BLOCK'                                                                                       => (string) $p['SECRET_BLOCK'], 'PASSWORD_CLAIM_SIGNATURE' => $signature]]);
         if (!isset($second['AuthenticationResult'])) {
             throw new Exception('Login not completed: challenge ' . ($second['ChallengeName'] ?? '?') . ' (MFA / new password are not supported)');
         }
@@ -958,7 +958,7 @@ class ZeroMouse extends IPSModule
     private function Http(string $method, string $url, array $headers, ?string $body): array
     {
         $curl = curl_init($url);
-        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers,
+        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER  => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT                        => 8, CURLOPT_TIMEOUT => 20]);
         if ($body !== null) {
             curl_setopt($curl, CURLOPT_POSTFIELDS, $body);
@@ -976,8 +976,12 @@ class ZeroMouse extends IPSModule
 
     private function Aws(string $service, string $target, array $data): array
     {
-        [$code, $text] = $this->Http('POST', 'https://' . $service . '.' . self::REGION . '.amazonaws.com/', ['Content-Type: application/x-amz-json-1.1', 'X-Amz-Target: ' . $target],
-            (string) json_encode($data));
+        [$code, $text] = $this->Http(
+            'POST',
+            'https://' . $service . '.' . self::REGION . '.amazonaws.com/',
+            ['Content-Type: application/x-amz-json-1.1', 'X-Amz-Target: ' . $target],
+            (string) json_encode($data)
+        );
         $json = json_decode($text, true);
         if ($code !== 200 || !is_array($json)) {
             $type = is_array($json) ? (string) ($json['__type'] ?? '') : '';
@@ -988,8 +992,12 @@ class ZeroMouse extends IPSModule
 
     private function GraphQL(array $tokens, string $query, array $variables): array
     {
-        [$code, $text] = $this->Http('POST', self::GRAPHQL, ['Content-Type: application/json', 'Authorization: ' . $tokens['access']],
-            (string) json_encode(['query' => $query, 'variables' => $variables]));
+        [$code, $text] = $this->Http(
+            'POST',
+            self::GRAPHQL,
+            ['Content-Type: application/json', 'Authorization: ' . $tokens['access']],
+            (string) json_encode(['query' => $query, 'variables' => $variables])
+        );
         if ($code === 401) {
             $this->ExpireTokens();
         }
@@ -1146,7 +1154,7 @@ class ZeroMouse extends IPSModule
             'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
-        return ['device' => $device['name'] ?? '', 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
+        return ['device'  => $device['name'] ?? '', 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
             'preyBlock'   => $get('PreyBlock'), 'undecidable' => $get('Undecidable'), 'blockTime' => $get('PreyBlockTime'), 'blockTimes' => self::PREY_BLOCK_TIMES,
             'announce'    => $get('AnnouncePrey'), 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
             'today'       => ['in' => $get('InToday'), 'out' => $get('OutToday'), 'prey' => $get('PreyToday')], 'month' => $get('PreyMonth'),
