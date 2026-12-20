@@ -123,6 +123,7 @@ const ICON = {
   lock: svg('<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
   help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>'),
   timer: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'),
+  bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
   speaker: svg('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   door: svg('<path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><circle cx="14.5" cy="12" r=".8" fill="currentColor"/>'),
   cat: svg('<path d="M5 4l3 4h8l3-4v9a7 7 0 0 1-14 0z"/><circle cx="9.5" cy="12" r=".8" fill="currentColor"/><circle cx="14.5" cy="12" r=".8" fill="currentColor"/><path d="M11 15h2l-1 1z"/>'),
@@ -182,6 +183,7 @@ function settings() {
   let h = row(ICON.lock, 'var(--ok)', 'Prey block', T(value('preyBlock') ? 'Flap locks after prey' : 'Prey is only detected'), sw('PreyBlock', 'preyBlock'));
   h += row(ICON.help, 'var(--warn)', 'When undecidable', '', seg('Undecidable', 'undecidable', [[0, 'Smart', 'var(--blue)'], [1, 'Always open', 'var(--ok)'], [2, 'Always block', 'var(--bad)']]));
   h += row(ICON.timer, 'var(--blue)', 'Lock time after prey', '', idx < 0 && bt ? step : step);
+  if (D.message !== null && D.message !== undefined) h += row(ICON.bell, 'var(--warn)', 'Prey message', T('Orange message in the message list'), sw('MessagePrey', 'message'));
   if (D.announce !== null && D.announce !== undefined) h += row(ICON.speaker, 'var(--accent)', 'Announce prey', '', sw('AnnouncePrey', 'announce'));
   if (D.entry !== null && D.entry !== undefined) h += row(ICON.door, 'var(--ok)', 'Entry', '', seg('EntryMode', 'entry', [[0, 'Free entry', 'var(--ok)'], [1, 'Block prey', 'var(--blue)'], [2, 'Face detection', 'var(--warn)'], [3, 'Locked', 'var(--bad)']]));
   if (D.exit !== null && D.exit !== undefined) h += row(ICON.door, 'var(--blue)', 'Exit', '', seg('ExitMode', 'exit', [[0, 'Open', 'var(--ok)'], [1, 'Locked', 'var(--bad)'], [2, 'Time based', 'var(--blue)']]));

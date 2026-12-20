@@ -87,6 +87,8 @@
             "Protection active": "Schutz aktiv",
             "Prey block off": "Beute-Sperre aus",
             "ago": "vor",
+            "Prey message": "Meldung bei Beute",
+            "Orange message in the message list": "Orange Meldung in der Meldungszentrale",
             "Flap locks after prey": "Klappe sperrt bei Beute",
             "Prey is only detected": "Beute wird nur erkannt",
             "ZeroMOUSE account (the same as in the ZeroMOUSE app). There is no official API – the module uses the cloud interface of the app and can stop working after updates by the manufacturer.": "ZeroMOUSE-Konto (dasselbe wie in der ZeroMOUSE-App). Es gibt keine offizielle API – das Modul nutzt die Cloud-Schnittstelle der App und kann nach Updates des Herstellers ausfallen.",

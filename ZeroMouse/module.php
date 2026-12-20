@@ -148,6 +148,15 @@ class ZeroMouse extends IPSModule
                 $this->SetValue('AnnouncePrey', true);
             }
         }
+        // message on prey: switchable in the tile when a message list is selected (start value from the property)
+        $message = $this->MessageListOk();
+        $this->MaintainVariable('MessagePrey', $this->Translate('Prey message'), VARIABLETYPE_BOOLEAN, '~Switch', 26, $message);
+        if ($message) {
+            $this->EnableAction('MessagePrey');
+            if (IPS_GetVariable($this->GetIDForIdent('MessagePrey'))['VariableUpdated'] === 0) {
+                $this->SetValue('MessagePrey', $this->ReadPropertyBoolean('MessagePrey'));
+            }
+        }
         $this->RegisterVariableString('Device', $this->Translate('Device'), '', 30);
         $this->RegisterVariableInteger('LastUpdate', $this->Translate('Last update'), '~UnixTimestamp', 31);
 
@@ -221,7 +230,8 @@ class ZeroMouse extends IPSModule
                 $this->SetExitMode((int) $Value);
                 return;
             case 'AnnouncePrey':
-                $this->SetValue('AnnouncePrey', (bool) $Value);
+            case 'MessagePrey':
+                $this->SetValue($Ident, (bool) $Value);
                 $this->UpdateTile();
                 return;
         }
@@ -637,7 +647,7 @@ class ZeroMouse extends IPSModule
         $time = date('H:i', $event['t']);
         $text = sprintf($this->Translate('%s brought prey at %s – flap blocked.'), $cat, $time);
         $this->LogMessage($text, KL_NOTIFY);
-        if ($this->ReadPropertyBoolean('MessagePrey')) {
+        if ($this->MessageListOk() && $this->GetValue('MessagePrey') === true) {
             $this->Message($text . ' [' . $this->Translate('PREY') . ']', 4, 2 * 86400);
         }
         if ($this->GatewayOk() && $this->GetValue('AnnouncePrey') === true) {
@@ -702,6 +712,12 @@ class ZeroMouse extends IPSModule
         if ($script > 0 && IPS_ScriptExists($script)) {
             IPS_RunScriptEx($script, ['EVENT' => $event, 'TEXT' => $text, 'CAT' => $cat, 'TIME' => $time, 'INSTANCE' => $this->InstanceID]);
         }
+    }
+
+    private function MessageListOk(): bool
+    {
+        $instance = $this->ReadPropertyInteger('MessageInstance');
+        return $instance > 0 && IPS_InstanceExists($instance);
     }
 
     private function GatewayOk(): bool
@@ -1174,12 +1190,12 @@ class ZeroMouse extends IPSModule
         foreach (['Online', 'Offline', 'since', 'Prey block', 'On', 'Off', 'When undecidable', 'Lock time after prey', 'Announce prey', 'Today', 'Entries', 'Exits',
             'Prey', 'This month', 'Last prey', 'Last event', 'Recent events', 'No data yet', 'Updated', 'Data outdated', 'Entry', 'Exit', 'Settings', 'No prey today',
             'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat',
-            'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected'] as $text) {
+            'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected', 'Prey message', 'Orange message in the message list'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
         return ['device'  => $device['name'] ?? '', 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
             'preyBlock'   => $get('PreyBlock'), 'undecidable' => $get('Undecidable'), 'blockTime' => $get('PreyBlockTime'), 'blockTimes' => self::PREY_BLOCK_TIMES,
-            'announce'    => $get('AnnouncePrey'), 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
+            'announce'    => $get('AnnouncePrey'), 'message' => $get('MessagePrey'), 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
             'today'       => ['in' => $get('InToday'), 'out' => $get('OutToday'), 'prey' => $get('PreyToday')], 'month' => $get('PreyMonth'),
             'events'      => $events, 'eventImage' => $done['EventImage'] ?? '', 'preyImage' => $done['PreyImage'] ?? '',
             'images'      => $withImages ? ['event' => $this->ImageData('EventImage'), 'prey' => $this->ImageData('PreyImage')] : null,
