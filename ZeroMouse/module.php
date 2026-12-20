@@ -86,6 +86,7 @@ class ZeroMouse extends IPSModule
         $this->RegisterPropertyBoolean('AnnounceOffline', false);
         $this->RegisterPropertyBoolean('LoadImages', true);
         $this->RegisterPropertyInteger('TileTheme', 0);
+        $this->RegisterPropertyString('DisplayName', '');
         $this->RegisterPropertyInteger('NotifyScript', 0);
 
         $this->RegisterAttributeString('Tokens', '{}');
@@ -1193,7 +1194,8 @@ class ZeroMouse extends IPSModule
             'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected', 'Prey message', 'Orange message in the message list'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
-        return ['device'  => $device['name'] ?? '', 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
+        $display = trim($this->ReadPropertyString('DisplayName'));
+        return ['device'  => $display !== '' ? $display : ($device['name'] ?? ''), 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
             'preyBlock'   => $get('PreyBlock'), 'undecidable' => $get('Undecidable'), 'blockTime' => $get('PreyBlockTime'), 'blockTimes' => self::PREY_BLOCK_TIMES,
             'announce'    => $get('AnnouncePrey'), 'message' => $get('MessagePrey'), 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
             'today'       => ['in' => $get('InToday'), 'out' => $get('OutToday'), 'prey' => $get('PreyToday')], 'month' => $get('PreyMonth'),

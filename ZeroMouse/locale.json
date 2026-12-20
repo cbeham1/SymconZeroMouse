@@ -111,6 +111,7 @@
             "Advanced": "Erweitert",
             "ZeroMOUSE cat flap with motor (entry and exit modes; not for the add-on on a microchip cat flap)": "ZeroMOUSE-Katzenklappe mit Motor (Eingang/Ausgang; nicht für den Aufsatz auf einer Mikrochip-Klappe)",
             "Tile design": "Kachel-Design",
+            "Display name in the tile (empty = device name of the app)": "Anzeigename in der Kachel (leer = Gerätename aus der App)",
             "Automatic": "Automatisch",
             "Dark": "Dunkel",
             "Light": "Hell",

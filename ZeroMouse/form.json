@@ -107,6 +107,11 @@
                     "caption": "ZeroMOUSE cat flap with motor (entry and exit modes; not for the add-on on a microchip cat flap)"
                 },
                 {
+                    "type": "ValidationTextBox",
+                    "name": "DisplayName",
+                    "caption": "Display name in the tile (empty = device name of the app)"
+                },
+                {
                     "type": "Select",
                     "name": "TileTheme",
                     "caption": "Tile design",
