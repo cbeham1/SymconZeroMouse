@@ -551,14 +551,23 @@ class ZeroMouse extends IPSModule
             $id = (string) ($item['eventID'] ?? '');
             $time = (int) $item['_t'];
             $images = array_column((array) ($item['images'] ?? []), 'imageIndex');
-            $image = isset($item['titleImageIndex']) ? (int) $item['titleImageIndex'] : ($images === [] ? -1 : (int) min($images));
+            // image candidates: title image of the app, then from the middle of the series outwards (the first frames are often overexposed)
+            $images = array_map('intval', $images);
+            sort($images);
+            $middle = $images === [] ? 0 : $images[intdiv(count($images), 2)];
+            usort($images, fn ($a, $b) => abs($a - $middle) <=> abs($b - $middle));
+            if (isset($item['titleImageIndex'])) {
+                array_unshift($images, (int) $item['titleImageIndex']);
+            }
+            $images = array_values(array_unique($images));
+            $image = $images === [] ? -1 : $images[0];
             // cat: profile of the ZeroMOUSE app, otherwise SureFlap Connect (only when the event is new)
             $cat = $known[$id]['cat'] ?? null;
             if ($cat === null) {
                 $cluster = (string) ($item['catClusterId_byUser'] ?? $item['catClusterId'] ?? '');
                 $cat = $device['cats'][$cluster] ?? ($processed > 0 && $time > $processed ? $this->CatFromSureFlap($group, $time) : '');
             }
-            $list[] = ['id' => $id, 't' => $time, 'c' => $class, 'g' => $group, 'cat' => $cat, 'img' => $image];
+            $list[] = ['id' => $id, 't' => $time, 'c' => $class, 'g' => $group, 'cat' => $cat, 'img' => $image, 'imgs' => array_slice($images, 0, 4)];
             if ($time >= $today) {
                 if ($group === 'prey') {
                     $prey++;
@@ -755,18 +764,31 @@ class ZeroMouse extends IPSModule
     private function LoadImage(array $tokens, string $deviceId, array $event, string $ident, string $name): void
     {
         $done = json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [];
-        if (($done[$ident] ?? '') === $event['id'] || $event['img'] < 0) {
+        if ((($done[$ident] ?? '') === $event['id'] && ($done['v'] ?? 0) === 2) || $event['img'] < 0) {
             return;
         }
         $done[$ident] = $event['id'];
+        $done['v'] = 2;
         $this->WriteAttributeString('ImageEvents', (string) json_encode($done));
+        // up to 4 frames: take the first one with content (a uniform, overexposed frame compresses to a few KB), otherwise the largest
+        $image = '';
         try {
             $aws = $this->AwsCredentials($tokens);
-            $key = 'private/' . $aws['identity'] . '/devices/' . $deviceId . '/events/' . $event['id'] . '/images/' . $event['img'] . '.jpg';
-            $image = $this->S3Get($aws, $key);
+            foreach ($event['imgs'] ?? [$event['img']] as $index) {
+                $key = 'private/' . $aws['identity'] . '/devices/' . $deviceId . '/events/' . $event['id'] . '/images/' . $index . '.jpg';
+                $candidate = $this->S3Get($aws, $key);
+                if (strlen($candidate) > strlen($image)) {
+                    $image = $candidate;
+                }
+                if (strlen($image) > 12000) {
+                    break;
+                }
+            }
         } catch (Throwable $e) {
             $this->LogMessage('Image: ' . $e->getMessage(), KL_WARNING);
-            return;
+            if ($image === '') {
+                return;
+            }
         }
         if ($image === '') {
             return;
@@ -1151,7 +1173,8 @@ class ZeroMouse extends IPSModule
         $translations = [];
         foreach (['Online', 'Offline', 'since', 'Prey block', 'On', 'Off', 'When undecidable', 'Lock time after prey', 'Announce prey', 'Today', 'Entries', 'Exits',
             'Prey', 'This month', 'Last prey', 'Last event', 'Recent events', 'No data yet', 'Updated', 'Data outdated', 'Entry', 'Exit', 'Settings', 'No prey today',
-            'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat'] as $text) {
+            'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat',
+            'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
         return ['device'  => $device['name'] ?? '', 'online' => $get('Online'), 'onlineSince' => $get('OnlineSince'),
