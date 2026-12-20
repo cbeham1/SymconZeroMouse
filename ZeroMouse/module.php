@@ -93,6 +93,8 @@ class ZeroMouse extends IPSModule
         $this->RegisterPropertyInteger('PushVisualization', 0);
         $this->RegisterPropertyInteger('PushScript', 0);
         $this->RegisterPropertyBoolean('PushOffline', true);
+        // wrong credentials (e.g. password changed in the app): message + push once
+        $this->RegisterPropertyBoolean('ReportLogin', true);
         // night mode: no spoken announcements between NightFrom and NightTo
         $this->RegisterPropertyBoolean('NightMode', false);
         $this->RegisterPropertyString('NightFrom', '22:00');
@@ -116,6 +118,7 @@ class ZeroMouse extends IPSModule
         $this->RegisterAttributeInteger('AuthBlockedUntil', 0);
         $this->RegisterAttributeBoolean('OfflineReported', false);
         $this->RegisterAttributeBoolean('CloudReported', false);
+        $this->RegisterAttributeBoolean('LoginReported', false);
         $this->RegisterAttributeInteger('ImageVersion', 0);
         $this->RegisterAttributeString('ImageEvents', '{}');
         $this->RegisterAttributeString('PreyLog', '[]');
@@ -304,6 +307,14 @@ class ZeroMouse extends IPSModule
                 $this->WriteAttributeBoolean('CloudReported', false);
                 $this->Message($this->Translate('Cloud reachable again') . ' [OK]', 0, 86400);
             }
+            if ($this->ReadAttributeBoolean('LoginReported')) {
+                $this->WriteAttributeBoolean('LoginReported', false);
+                $text = $this->Translate('Login to the ZeroMOUSE cloud works again');
+                if ($this->ReadPropertyBoolean('ReportLogin')) {
+                    $this->Message($text . ' [OK]', 0, 86400);
+                }
+                $this->Script('login_ok', $text, '', time());
+            }
             if ($this->GetStatus() !== IS_ACTIVE) {
                 $this->SetStatus(IS_ACTIVE);
             }
@@ -318,6 +329,18 @@ class ZeroMouse extends IPSModule
             }
             $login = $e->getCode() === self::STATUS_LOGIN_FAILED;
             $this->SetStatus($login ? self::STATUS_LOGIN_FAILED : self::STATUS_CONNECTION);
+            if ($login && !$this->ReadAttributeBoolean('LoginReported')) {
+                $this->WriteAttributeBoolean('LoginReported', true);
+                $text = $this->Translate('Login to the ZeroMOUSE cloud failed – password changed? Please enter the new credentials in the instance. NO prey detection.');
+                $this->LogMessage($text . ' ' . $e->getMessage(), KL_ERROR);
+                if ($this->ReadPropertyBoolean('ReportLogin')) {
+                    $this->Message($text . ' [' . $this->Translate('FAULT') . ']', 1, 7 * 86400);
+                    if ($this->PushOk()) {
+                        $this->Push($text);
+                    }
+                }
+                $this->Script('login_failed', $text, '', time());
+            }
             if ($failures >= self::FAILURES_REPORT && !$this->ReadAttributeBoolean('CloudReported')) {
                 $this->WriteAttributeBoolean('CloudReported', true);
                 $this->Message(sprintf($this->Translate('Cloud not reachable for %d updates – prey detection state unknown.'), $failures) . ' [' . $this->Translate('FAULT') . ']', 1, 7 * 86400);

@@ -106,7 +106,7 @@
                 {
                     "type": "SelectScript",
                     "name": "NotifyScript",
-                    "caption": "Script on events ($_IPS: EVENT prey/offline/online, TEXT, CAT, TIME, INSTANCE)"
+                    "caption": "Script on events ($_IPS: EVENT prey/offline/online/login_failed/login_ok, TEXT, CAT, TIME, INSTANCE)"
                 }
             ]
         },
@@ -128,6 +128,11 @@
                     "type": "CheckBox",
                     "name": "PushOffline",
                     "caption": "Push notification also when offline"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "ReportLogin",
+                    "caption": "Message and push on login failure (e.g. password changed)"
                 },
                 {
                     "type": "Label",

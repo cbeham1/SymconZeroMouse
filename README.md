@@ -19,7 +19,8 @@ Module for the **ZeroMOUSE** AI prey detection (add-on for microchip cat flaps s
 - **Night mode**: no spoken announcements in the set period
 - **SureFlap Connect**: optionally sets the flap to "only out" for X minutes after prey, then back to the previous mode
 - **Power watch**: switches the power supply of the ZeroMOUSE on again at once (max. 5 times per hour), red message
-- Optional script on events (`EVENT`, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
+- **Login failure** (e.g. password changed in the app): red message and push once, green message as soon as the login works again (from 1.3, can be switched off)
+- Optional script on events (`EVENT` prey/offline/online/login_failed/login_ok, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Requirements
 - IP-Symcon 7.1 or newer, PHP extension GMP (included in Symcon)

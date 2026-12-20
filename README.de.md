@@ -19,7 +19,8 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - **Nachtmodus**: keine Durchsagen im eingestellten Zeitraum
 - **SureFlap Connect**: optional nach Beute die Klappe für X Minuten auf „nur raus“, danach zurück auf den vorherigen Modus
 - **Stromwächter**: schaltet die Stromversorgung der ZeroMOUSE sofort wieder ein (höchstens 5-mal pro Stunde), rote Meldung
-- Optional Skript bei Ereignissen (`EVENT`, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
+- **Anmeldefehler** (z. B. Passwort in der App geändert): einmalig rote Meldung und Push, grüne Meldung sobald die Anmeldung wieder klappt (ab 1.3, abschaltbar)
+- Optional Skript bei Ereignissen (`EVENT` prey/offline/online/login_failed/login_ok, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Voraussetzungen
 - IP-Symcon ab 7.1, PHP-Erweiterung GMP (in Symcon enthalten)
