@@ -68,6 +68,7 @@ class ZeroMouse extends IPSModule
     private const DEVICE_EVERY = 3600;
     private const FAILURES_REPORT = 10;
     private const KEEP_EVENTS = 30;
+    private const HISTORY_IMAGES = 5;    // photos of the newest events for the strip in the tile
 
     public function Create(): void
     {
@@ -131,6 +132,17 @@ class ZeroMouse extends IPSModule
 
         // the instance itself is a tile of the tile visualization (HTML-SDK)
         $this->SetVisualizationType(1);
+    }
+
+    public function Destroy(): void
+    {
+        // photos of the strip are plain files (no media objects)
+        foreach ($this->History() as $entry) {
+            if (($entry['f'] ?? '') !== '') {
+                @unlink(IPS_GetKernelDir() . $entry['f']);
+            }
+        }
+        parent::Destroy();
     }
 
     public function ApplyChanges(): void
@@ -757,6 +769,7 @@ class ZeroMouse extends IPSModule
 
         // images: newest event and newest prey
         if ($this->ReadPropertyBoolean('LoadImages')) {
+            $this->LoadHistory($tokens, (string) $device['id'], $list);
             if ($list !== []) {
                 $this->LoadImage($tokens, (string) $device['id'], $list[0], 'EventImage', $this->Translate('Last event image'));
             }
@@ -1104,25 +1117,15 @@ class ZeroMouse extends IPSModule
         $done[$ident] = $event['id'];
         $done['v'] = 2;
         $this->WriteAttributeString('ImageEvents', (string) json_encode($done));
-        // up to 4 frames: take the first one with content (a uniform, overexposed frame compresses to a few KB), otherwise the largest
+        // photo already in the strip: no second download
         $image = '';
-        try {
-            $aws = $this->AwsCredentials($tokens);
-            foreach ($event['imgs'] ?? [$event['img']] as $index) {
-                $key = 'private/' . $aws['identity'] . '/devices/' . $deviceId . '/events/' . $event['id'] . '/images/' . $index . '.jpg';
-                $candidate = $this->S3Get($aws, $key);
-                if (strlen($candidate) > strlen($image)) {
-                    $image = $candidate;
-                }
-                if (strlen($image) > 12000) {
-                    break;
-                }
+        foreach ($this->History() as $entry) {
+            if ($entry['id'] === $event['id'] && $entry['f'] !== '') {
+                $image = (string) @file_get_contents(IPS_GetKernelDir() . $entry['f']);
             }
-        } catch (Throwable $e) {
-            $this->LogMessage('Image: ' . $e->getMessage(), KL_WARNING);
-            if ($image === '') {
-                return;
-            }
+        }
+        if ($image === '') {
+            $image = $this->FetchImage($tokens, $deviceId, $event);
         }
         if ($image === '') {
             return;
@@ -1139,6 +1142,94 @@ class ZeroMouse extends IPSModule
         IPS_SetMediaContent($media, base64_encode($image));
         IPS_SendMediaEvent($media);
         $this->WriteAttributeInteger('ImageVersion', $this->ReadAttributeInteger('ImageVersion') + 1);
+    }
+
+    /** Downloads the photo of an event: up to 4 frames, the first one with content (a uniform, overexposed frame compresses to a few KB), otherwise the largest. */
+    private function FetchImage(array $tokens, string $deviceId, array $event): string
+    {
+        $image = '';
+        try {
+            $aws = $this->AwsCredentials($tokens);
+            foreach ($event['imgs'] ?? [$event['img']] as $index) {
+                $key = 'private/' . $aws['identity'] . '/devices/' . $deviceId . '/events/' . $event['id'] . '/images/' . $index . '.jpg';
+                $candidate = $this->S3Get($aws, $key);
+                if (strlen($candidate) > strlen($image)) {
+                    $image = $candidate;
+                }
+                if (strlen($image) > 12000) {
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            $this->LogMessage('Image: ' . $e->getMessage(), KL_WARNING);
+        }
+        return $image;
+    }
+
+    /** Photos of the newest events with images for the strip in the tile (files in media/, each event is downloaded only once). */
+    private function LoadHistory(array $tokens, string $deviceId, array $list): void
+    {
+        $old = [];
+        foreach ($this->History() as $entry) {
+            $old[$entry['id']] = $entry;
+        }
+        $new = [];
+        $changed = false;
+        foreach ($list as $event) {
+            if (count($new) >= self::HISTORY_IMAGES) {
+                break;
+            }
+            if (($event['img'] ?? -1) < 0 || $event['id'] === '') {
+                continue;
+            }
+            if (isset($old[$event['id']])) {
+                $new[] = $old[$event['id']];
+                unset($old[$event['id']]);
+                continue;
+            }
+            // also kept when the download fails: no new attempt every minute
+            $file = '';
+            $image = $this->FetchImage($tokens, $deviceId, $event);
+            if ($image !== '') {
+                $file = 'media/zeromouse_' . $this->InstanceID . '_h_' . substr(md5($event['id']), 0, 12) . '.jpg';
+                if (@file_put_contents(IPS_GetKernelDir() . $file, $image) === false) {
+                    $file = '';
+                }
+            }
+            $new[] = ['id' => $event['id'], 'f' => $file];
+            $changed = true;
+        }
+        foreach ($old as $entry) {
+            if ($entry['f'] !== '') {
+                @unlink(IPS_GetKernelDir() . $entry['f']);
+            }
+            $changed = true;
+        }
+        if ($changed) {
+            $done = json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [];
+            $done['h'] = $new;
+            $this->WriteAttributeString('ImageEvents', (string) json_encode($done));
+            $this->WriteAttributeInteger('ImageVersion', $this->ReadAttributeInteger('ImageVersion') + 1);
+        }
+    }
+
+    /** Photos of the strip [{id, f}], kept in the attribute ImageEvents (key h). */
+    private function History(): array
+    {
+        return (json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [])['h'] ?? [];
+    }
+
+    /** Photos of the strip as data URIs, newest first: [[event id, data URI], …]. */
+    private function HistoryData(): array
+    {
+        $result = [];
+        foreach ($this->History() as $entry) {
+            $content = $entry['f'] === '' ? '' : (string) @file_get_contents(IPS_GetKernelDir() . $entry['f']);
+            if ($content !== '') {
+                $result[] = [$entry['id'], 'data:image/jpeg;base64,' . base64_encode($content)];
+            }
+        }
+        return $result;
     }
 
     private function AwsCredentials(array $tokens): array
@@ -1521,7 +1612,7 @@ class ZeroMouse extends IPSModule
             'night'       => $this->ReadPropertyBoolean('NightMode') ? [$this->ReadPropertyString('NightFrom'), $this->ReadPropertyString('NightTo'), $this->IsNight()] : null, 'entry' => $get('EntryMode'), 'exit' => $get('ExitMode'),
             'today'       => ['in' => $get('InToday'), 'out' => $get('OutToday'), 'prey' => $get('PreyToday')], 'month' => $get('PreyMonth'),
             'events'      => $events, 'eventImage' => $done['EventImage'] ?? '', 'preyImage' => $done['PreyImage'] ?? '',
-            'images'      => $withImages ? ['event' => $this->ImageData('EventImage'), 'prey' => $this->ImageData('PreyImage')] : null,
+            'images'      => $withImages ? ['event' => $this->ImageData('EventImage'), 'prey' => $this->ImageData('PreyImage'), 'history' => $this->HistoryData()] : null,
             'last'        => $this->ReadAttributeInteger('LastUpdate'), 'stale' => $this->StaleAfter(), 'now' => time(),
             'error'       => $this->GetStatus() === IS_ACTIVE ? '' : $this->ReadAttributeString('LastError'),
             'theme'       => $this->ReadPropertyInteger('TileTheme'), 't' => $translations];
