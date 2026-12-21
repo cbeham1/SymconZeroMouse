@@ -20,6 +20,7 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - **SureFlap Connect**: optional nach Beute die Klappe für X Minuten auf „nur raus“, danach zurück auf den vorherigen Modus
 - **Stromwächter**: schaltet die Stromversorgung der ZeroMOUSE sofort wieder ein (höchstens 5-mal pro Stunde), rote Meldung
 - **Anmeldefehler** (z. B. Passwort in der App geändert): einmalig rote Meldung und Push, grüne Meldung sobald die Anmeldung wieder klappt (ab 1.3, abschaltbar)
+- **Fotostreifen** in der Kachel: Fotos der letzten 5 Ereignisse, Antippen zeigt das Foto groß; auch Einträge der Ereignisliste mit Foto sind antippbar (ab 1.4)
 - Optional Skript bei Ereignissen (`EVENT` prey/offline/online/login_failed/login_ok, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Voraussetzungen
