@@ -13,9 +13,11 @@ html,body{margin:0!important;height:100%;background:transparent;overflow:hidden}
 .zm-in{height:100%;display:flex;flex-direction:column;gap:.8em;padding:44px 14px 12px;
   font-size:clamp(11px,min(1.7cqw,2.9cqh),24px);line-height:1.3;overflow:auto}
 .zm-in>*{min-width:0;flex:none}
-.zm-mid{flex:1 1 auto!important;min-height:18em;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.8em}
+.zm-mid{flex:1 1 0!important;min-height:22em;display:flex;gap:.8em}
 .zm-mid>*{min-width:0;min-height:0}
-@container (max-width:640px){.zm-in{font-size:clamp(12px,3.4cqw,20px)}.zm-mid{grid-template-columns:1fr;min-height:0}}
+.zm-side{flex:1;display:flex;flex-direction:column;gap:.6em}
+.zm-side .zm-tl{flex:1 1 0}
+@container (max-width:640px){.zm-in{font-size:clamp(12px,3.4cqw,20px)}.zm-mid{flex:none!important;flex-direction:column;min-height:0}.zm-side .zm-tl{flex:none}}
 .zm-card{background:var(--glass);border:1px solid var(--line);border-radius:1.1em;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
 
 /* header */
@@ -32,16 +34,18 @@ html,body{margin:0!important;height:100%;background:transparent;overflow:hidden}
 
 /* KPIs */
 .zm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6em}
-.zm-kpi{padding:.7em .8em;display:flex;flex-direction:column;gap:.15em;position:relative;overflow:hidden}
-.zm-kpi i{font-style:normal;width:1.9em;height:1.9em;border-radius:.6em;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.zm-kpi{padding:.55em .8em;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.7em;align-items:center;position:relative;overflow:hidden}
+.zm-kpi i{font-style:normal;grid-row:span 2;width:2.3em;height:2.3em;border-radius:.6em;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
 .zm-kpi i svg{width:1.1em;height:1.1em}
-.zm-kpi b{font-size:1.9em;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin-top:.2em;font-variant-numeric:tabular-nums}
+.zm-kpi b{font-size:1.6em;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .zm-kpi span{color:var(--sub);font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zm-kpi.zm-hot{border-color:color-mix(in srgb,var(--bad) 55%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--bad) 22%,transparent),var(--glass))}
 @container (max-width:420px){.zm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* photo */
-.zm-photo{position:relative;overflow:hidden;min-height:15em;display:flex;flex-direction:column}
+/* the photos are 4:3, the card has the same shape: whole photo without borders */
+.zm-photo{position:relative;overflow:hidden;flex:none;aspect-ratio:4/3;max-width:62%;display:flex;flex-direction:column}
+@container (max-width:640px){.zm-photo{max-width:none;width:100%}}
 .zm-img{flex:1;background:#0e1216 center/cover no-repeat;position:relative;transition:background-image .3s}
 .zm-img.zm-empty{display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--c) 22%,transparent),transparent 65%),var(--glass2)}
 .zm-img.zm-empty svg{width:4em;height:4em;color:var(--c);opacity:.85}
@@ -53,9 +57,20 @@ html,body{margin:0!important;height:100%;background:transparent;overflow:hidden}
 .zm-cap b{display:block;font-size:1.35em;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zm-cap small{color:#cfd6dc}
 .zm-tag{margin-left:auto;flex:none;padding:.35em .85em;border-radius:2em;font-weight:700;font-size:.85em;background:var(--c);color:#0b0f13;box-shadow:0 0 1.2em color-mix(in srgb,var(--c) 60%,transparent)}
-.zm-main{position:relative;flex:1;min-height:11em;display:flex}
+.zm-main{position:relative;flex:1;display:flex}
 .zm-main .zm-img{flex:1}
-.zm-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45em;padding:.5em}
+/* time lapse: all frames stacked, only the current one visible (no flicker) */
+.zm-lapse{cursor:pointer;overflow:hidden}
+.zm-lapse img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;visibility:hidden}
+.zm-lapse img.zm-on{visibility:visible}
+.zm-play{position:absolute;top:.7em;right:.7em;display:flex;align-items:center;gap:.45em;font:inherit;font-size:.85em;font-weight:650;border:0;border-radius:2em;padding:.5em .9em;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;font-variant-numeric:tabular-nums}
+.zm-play svg{width:1.05em;height:1.05em;fill:currentColor}
+.zm-segs{position:absolute;left:0;right:0;bottom:0;display:flex;gap:.2em;padding:0 .7em}
+.zm-segs button{flex:1;min-width:0;height:1.5em;border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:center}
+.zm-segs button::before{content:"";width:100%;height:.3em;border-radius:1em;background:rgba(255,255,255,.35)}
+.zm-segs button.zm-on::before{background:var(--c)}
+.zm-lapsed .zm-cap{padding-bottom:1.7em;background:none;text-shadow:0 0 .3em #000,0 .1em .5em #000;pointer-events:none}.zm-lapsed .zm-tag{text-shadow:none}
+.zm-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45em;flex:none}
 .zm-th{position:relative;aspect-ratio:4/3;border:0;padding:0;border-radius:.6em;background:#0e1216 center/cover no-repeat;cursor:pointer;outline:2px solid transparent;outline-offset:1px;box-shadow:inset 0 -.25em 0 var(--c)}
 .zm-th.zm-on{outline-color:var(--fg)}
 .zm-th span{position:absolute;left:.3em;bottom:.45em;font-size:.95em;line-height:1.2;font-weight:650;color:#fff;padding:.05em .4em;border-radius:.45em;background:rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
@@ -123,6 +138,9 @@ html,body{margin:0!important;height:100%;background:transparent;overflow:hidden}
 // D: tile data of the module (see TileData() in module.php); updates arrive via handleMessage (images only when they changed)
 let D = /*__DATA__*/null;
 let I = {event: '', prey: ''};
+// time lapse: S = {event id: {n, frames}} (loaded on demand), asked = requested frame count per event
+let S = {}, asked = {}, frame = 0, hold = 0, lapseId = '', playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FRAME_MS = 450, HOLD_LAST = 4;
 let offset = 0, view = 'event', pending = {}, sel = null, shown = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -153,6 +171,8 @@ const ICON = {
   door: svg('<path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><circle cx="14.5" cy="12" r=".8" fill="currentColor"/>'),
   cat: svg('<path d="M5 4l3 4h8l3-4v9a7 7 0 0 1-14 0z"/><circle cx="9.5" cy="12" r=".8" fill="currentColor"/><circle cx="14.5" cy="12" r=".8" fill="currentColor"/><path d="M11 15h2l-1 1z"/>'),
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
+  play: svg('<path d="M7 4l13 8-13 8z"/>'),
+  pause: svg('<path d="M7 5v14M17 5v14" stroke-width="4"/>'),
   check: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>')
 };
 
@@ -190,21 +210,51 @@ function photo() {
   const c = e ? (COL[e.g] || 'var(--grey)') : 'var(--ok)';
   const tabs = '<div class="zm-tabs"><button data-view="event"' + (!sel && view === 'event' ? ' class="zm-on"' : '') + '>' + esc(T('Last event')) + '</button>'
     + (prey ? '<button data-view="prey"' + (!sel && view === 'prey' ? ' class="zm-on"' : '') + '>' + esc(T('Last prey')) + '</button>' : '') + '</div>';
-  let h = '<div class="zm-card zm-photo" style="--c:' + c + '"><div class="zm-main">';
-  h += image ? '<div class="zm-img" style="background-image:url(' + image + ')"></div>' : '<div class="zm-img zm-empty">' + ICON.cat + '</div>';
+  if (shown !== lapseId) { lapseId = shown; frame = 0; hold = 0; }
+  if (e && e.s > 1 && (!S[e.id] || S[e.id].n < e.s) && asked[e.id] !== e.s) { asked[e.id] = e.s; act('Series', e.id); }
+  const lapse = lapseOf(shown);
+  if (frame >= lapse.length) frame = 0;
+  let h = '<div class="zm-card zm-photo" style="--c:' + c + '"><div class="zm-main' + (lapse.length ? ' zm-lapsed' : '') + '">';
+  if (lapse.length) h += '<div class="zm-img zm-lapse" data-lapse="toggle">' + lapse.map((u, i) => '<img alt="" src="' + u + '"' + (i === frame ? ' class="zm-on"' : '') + '>').join('') + '</div>';
+  else h += image ? '<div class="zm-img" style="background-image:url(' + image + ')"></div>' : '<div class="zm-img zm-empty">' + ICON.cat + '</div>';
   h += tabs;
   if (e) {
     h += '<div class="zm-cap"><div><b>' + esc(e.cat || T('unknown cat')) + '</b><small>' + esc(dm(e.t)) + ' · ' + esc(hm(e.t)) + ' · ' + esc(T('ago')) + ' ' + esc(ago(e.t)) + '</small></div>'
       + '<span class="zm-tag" style="--c:' + c + '">' + esc(e.text) + '</span></div>';
   }
-  h += '</div>';
-  // strip: photos of the last events (newest first)
-  const strip = (I.history || []).map(x => [events.find(ev => ev.id === x[0]), x[1]]).filter(x => x[0]);
-  if (strip.length) {
-    h += '<div class="zm-strip">' + strip.map(([ev, url]) => '<button class="zm-th' + (ev.id === shown ? ' zm-on' : '') + '" data-ev="' + esc(ev.id) + '" title="' + esc(dm(ev.t) + ' ' + hm(ev.t) + ' · ' + ev.text) + '"'
-      + ' style="--c:' + (COL[ev.g] || 'var(--grey)') + ';background-image:url(' + url + ')"><span>' + esc(hm(ev.t)) + '</span></button>').join('') + '</div>';
+  if (lapse.length) {
+    h += '<button class="zm-play" data-lapse="toggle" aria-label="' + esc(T(playing ? 'Pause' : 'Play')) + '">' + (playing ? ICON.pause : ICON.play) + '<span id="zmpos">' + (frame + 1) + ' / ' + lapse.length + '</span></button>'
+      + '<div class="zm-segs">' + lapse.map((u, i) => '<button data-frame="' + i + '" aria-label="' + (i + 1) + '"' + (i <= frame ? ' class="zm-on"' : '') + '></button>').join('') + '</div>';
   }
-  return h + '</div>';
+  return h + '</div></div>';
+}
+
+// strip: photos of the last events (newest first)
+function strip() {
+  const events = D.events || [];
+  const list = (I.history || []).map(x => [events.find(ev => ev.id === x[0]), x[1]]).filter(x => x[0]);
+  if (!list.length) return '';
+  return '<div class="zm-strip">' + list.map(([ev, url]) => '<button class="zm-th' + (ev.id === shown ? ' zm-on' : '') + '" data-ev="' + esc(ev.id) + '" title="' + esc(dm(ev.t) + ' ' + hm(ev.t) + ' · ' + ev.text) + '"'
+      + ' style="--c:' + (COL[ev.g] || 'var(--grey)') + ';background-image:url(' + url + ')"><span>' + esc(hm(ev.t)) + '</span></button>').join('') + '</div>';
+}
+
+function lapseOf(id) { return S[id] && S[id].frames.length > 1 ? S[id].frames : []; }
+
+// shows one frame without rebuilding the tile
+function showFrame(i) {
+  frame = i;
+  document.querySelectorAll('.zm-lapse img').forEach((x, n) => x.classList.toggle('zm-on', n === i));
+  document.querySelectorAll('.zm-segs button').forEach((x, n) => x.classList.toggle('zm-on', n <= i));
+  if ($('zmpos')) $('zmpos').textContent = (i + 1) + ' / ' + lapseOf(shown).length;
+}
+
+function tick() {
+  const n = lapseOf(shown).length;
+  if (!playing || !n || document.hidden) return;
+  // the last frame stays longer: prey is often visible only there
+  if (frame === n - 1 && ++hold < HOLD_LAST) return;
+  hold = 0;
+  showFrame((frame + 1) % n);
 }
 
 function imageOf(id) {
@@ -241,7 +291,7 @@ function timeline() {
   for (const e of list) {
     const d = day(e.t);
     if (d !== last) { h += '<div class="zm-day">' + esc(d === day(now()) ? T('Today') : dm(e.t)) + '</div>'; last = d; }
-    const pic = imageOf(e.id) !== '';
+    const pic = imageOf(e.id) !== '' || e.s > 1;
     h += '<div class="zm-ev' + (e.g === 'prey' ? ' zm-prey' : '') + (e.id === shown ? ' zm-sel' : '') + '"' + (pic ? ' data-ev="' + esc(e.id) + '"' : '') + ' style="--c:' + (COL[e.g] || 'var(--grey)') + '"><time>' + esc(hm(e.t)) + '</time><i class="zm-d"></i><span>'
       + esc(e.text) + '</span><em>' + esc(e.cat || '') + '</em>' + (pic ? ICON.cam : '<i></i>') + '</div>';
   }
@@ -271,16 +321,19 @@ function render() {
   if (D.error) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--bad)">⚠ ' + esc(D.error) + '</div>';
   else if (D.last && D.stale && now() - D.last > D.stale) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--warn)">⚠ ' + esc(T('Data outdated')) + ' · ' + esc(T('Updated')) + ' ' + esc(when(D.last)) + '</div>';
   if (D.flapUntil && D.flapUntil > now()) h += '<div class="zm-card zm-banner zm-full" style="--c:var(--warn)">🔒 ' + esc(T('SureFlap only out until')) + ' ' + esc(hm(D.flapUntil)) + '</div>';
-  h += kpis() + '<div class="zm-mid">' + photo() + timeline() + '</div>' + settings() + stats();
+  h += kpis() + '<div class="zm-mid">' + photo() + '<div class="zm-side">' + strip() + timeline() + '</div></div>' + settings() + stats();
   if (D.last) h += '<div class="zm-ft zm-full">' + esc(T('Updated')) + ' ' + esc(hm(D.last)) + '</div>';
   $('zmin').innerHTML = h;
 }
 
 document.addEventListener('click', e => {
   const tab = e.target.closest('button[data-view]');
-  if (tab) { view = tab.dataset.view; sel = null; render(); return; }
+  if (tab) { view = tab.dataset.view; sel = null; frame = 0; hold = 0; playing = true; render(); return; }
+  const seg = e.target.closest('button[data-frame]');
+  if (seg) { playing = false; hold = 0; frame = Number(seg.dataset.frame); render(); return; }
+  if (e.target.closest('[data-lapse]')) { playing = !playing; hold = HOLD_LAST; render(); return; }
   const pick = e.target.closest('[data-ev]');
-  if (pick) { sel = pick.dataset.ev; render(); return; }
+  if (pick) { sel = pick.dataset.ev; frame = 0; hold = 0; playing = true; render(); return; }
   const st = e.target.closest('button[data-step]');
   if (st) {
     const times = D.blockTimes || [], cur = value('blockTime');
@@ -317,12 +370,21 @@ function take(data) {
 }
 
 function handleMessage(data) {
-  take(data);
+  const m = typeof data === 'string' ? JSON.parse(data) : data;
+  if (m && m.series) {
+    S[m.series.id] = m.series;
+    if (m.series.id === shown) render();
+    return;
+  }
+  take(m);
+  // forget the frames of events that are gone
+  for (const id of Object.keys(S)) if (!(D.events || []).some(x => x.id === id && x.s > 0)) { delete S[id]; delete asked[id]; }
   theme(); render();
 }
 
 if (D) { take(D); theme(); render(); }
 setInterval(render, 60000);
+setInterval(tick, FRAME_MS);
 </script>
 </body>
 </html>

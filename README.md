@@ -21,6 +21,7 @@ Module for the **ZeroMOUSE** AI prey detection (add-on for microchip cat flaps s
 - **Power watch**: switches the power supply of the ZeroMOUSE on again at once (max. 5 times per hour), red message
 - **Login failure** (e.g. password changed in the app): red message and push once, green message as soon as the login works again (from 1.3, can be switched off)
 - **Photo strip** in the tile: photos of the last 5 events, tap to show the photo large; entries of the event list with a photo can be tapped too (from 1.4)
+- **Time lapse** in the tile: all photos of an event are played one after the other, the last one stays longer; tap to pause, use the bar to pick a single photo (from 1.5)
 - Optional script on events (`EVENT` prey/offline/online/login_failed/login_ok, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Requirements

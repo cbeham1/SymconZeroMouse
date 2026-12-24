@@ -21,6 +21,7 @@ Modul für die KI-Beuteerkennung **ZeroMOUSE** (Aufsatz für Mikrochip-Katzenkla
 - **Stromwächter**: schaltet die Stromversorgung der ZeroMOUSE sofort wieder ein (höchstens 5-mal pro Stunde), rote Meldung
 - **Anmeldefehler** (z. B. Passwort in der App geändert): einmalig rote Meldung und Push, grüne Meldung sobald die Anmeldung wieder klappt (ab 1.3, abschaltbar)
 - **Fotostreifen** in der Kachel: Fotos der letzten 5 Ereignisse, Antippen zeigt das Foto groß; auch Einträge der Ereignisliste mit Foto sind antippbar (ab 1.4)
+- **Zeitraffer** in der Kachel: alle Fotos eines Ereignisses laufen nacheinander ab, das letzte bleibt länger stehen; Tippen hält an, über die Leiste lässt sich jedes Foto einzeln wählen (ab 1.5)
 - Optional Skript bei Ereignissen (`EVENT` prey/offline/online/login_failed/login_ok, `TEXT`, `CAT`, `TIME`, `INSTANCE`)
 
 ## Voraussetzungen

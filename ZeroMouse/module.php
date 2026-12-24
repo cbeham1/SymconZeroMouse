@@ -69,6 +69,8 @@ class ZeroMouse extends IPSModule
     private const FAILURES_REPORT = 10;
     private const KEEP_EVENTS = 30;
     private const HISTORY_IMAGES = 5;    // photos of the newest events for the strip in the tile
+    private const SERIES_FRAMES = 30;    // max. frames of the time lapse per event
+    private const SERIES_PER_UPDATE = 40; // max. frames downloaded per update
 
     public function Create(): void
     {
@@ -141,6 +143,9 @@ class ZeroMouse extends IPSModule
             if (($entry['f'] ?? '') !== '') {
                 @unlink(IPS_GetKernelDir() . $entry['f']);
             }
+        }
+        foreach ($this->SeriesList() as $id => $entry) {
+            $this->DeleteSeries((string) $id, $entry['f']);
         }
         parent::Destroy();
     }
@@ -286,6 +291,9 @@ class ZeroMouse extends IPSModule
                 return;
             case 'ExitMode':
                 $this->SetExitMode((int) $Value);
+                return;
+            case 'Series':
+                $this->SendSeries((string) $Value);
                 return;
             case 'AnnouncePrey':
             case 'MessagePrey':
@@ -687,6 +695,7 @@ class ZeroMouse extends IPSModule
             // image candidates: title image of the app, then from the middle of the series outwards (the first frames are often overexposed)
             $images = array_map('intval', $images);
             sort($images);
+            $series = array_values(array_unique($images));
             $middle = $images === [] ? 0 : $images[intdiv(count($images), 2)];
             usort($images, fn ($a, $b) => abs($a - $middle) <=> abs($b - $middle));
             if (isset($item['titleImageIndex'])) {
@@ -700,7 +709,7 @@ class ZeroMouse extends IPSModule
                 $cluster = (string) ($item['catClusterId_byUser'] ?? $item['catClusterId'] ?? '');
                 $cat = $device['cats'][$cluster] ?? ($processed > 0 && $time > $processed ? $this->CatFromSureFlap($group, $time) : '');
             }
-            $list[] = ['id' => $id, 't' => $time, 'c' => $class, 'g' => $group, 'cat' => $cat, 'img' => $image, 'imgs' => array_slice($images, 0, 4)];
+            $list[] = ['id' => $id, 't' => $time, 'c' => $class, 'g' => $group, 'cat' => $cat, 'img' => $image, 'imgs' => array_slice($images, 0, 4), 'all' => $series];
             if ($time >= $today) {
                 if ($group === 'prey') {
                     $prey++;
@@ -788,6 +797,11 @@ class ZeroMouse extends IPSModule
         }
         $newest = $list === [] ? 0 : (int) $list[0]['t'];
         $this->WriteAttributeInteger('Processed', max($processed, $newest, $processed === 0 ? time() - 60 : 0));
+
+        // time lapse last: the download must not delay the prey report
+        if ($this->ReadPropertyBoolean('LoadImages')) {
+            $this->LoadSeries($tokens, (string) $device['id'], $list, $lastPrey);
+        }
     }
 
     private function ReportPrey(array $event): void
@@ -1232,6 +1246,103 @@ class ZeroMouse extends IPSModule
         return $result;
     }
 
+    /**
+     * Downloads all frames of the events in the strip and of the last prey (time lapse in the tile, files in media/).
+     * Frames missing in the cloud are tried again as long as the event is fresh.
+     */
+    private function LoadSeries(array $tokens, string $deviceId, array $list, ?array $lastPrey): void
+    {
+        $wanted = $lastPrey !== null ? [$lastPrey['id']] : [];
+        $wanted = array_merge($wanted, array_column($this->History(), 'id'));
+        $old = $this->SeriesList();
+        $new = [];
+        $budget = self::SERIES_PER_UPDATE;
+        foreach ($list as $event) {
+            $id = (string) $event['id'];
+            if ($id === '' || !in_array($id, $wanted, true)) {
+                continue;
+            }
+            $entry = $old[$id] ?? ['f' => [], 'done' => false];
+            unset($old[$id]);
+            // events cached by an older version have no frame list
+            $frames = $event['all'] ?? [];
+            if (count($frames) > self::SERIES_FRAMES) {
+                // evenly spread, the last frame is always included
+                $step = (count($frames) - 1) / (self::SERIES_FRAMES - 1);
+                $frames = array_map(fn ($i) => $frames[(int) round($i * $step)], range(0, self::SERIES_FRAMES - 1));
+            }
+            if (!$entry['done'] && $frames !== []) {
+                $complete = true;
+                foreach (array_diff($frames, $entry['f']) as $index) {
+                    if ($budget <= 0) {
+                        $complete = false;
+                        break;
+                    }
+                    $budget--;
+                    try {
+                        $aws = $this->AwsCredentials($tokens);
+                        $image = $this->S3Get($aws, 'private/' . $aws['identity'] . '/devices/' . $deviceId . '/events/' . $id . '/images/' . $index . '.jpg');
+                    } catch (Throwable $e) {
+                        // network: go on with the next update
+                        $this->SendDebug('Series', $e->getMessage(), 0);
+                        $complete = false;
+                        $budget = 0;
+                        break;
+                    }
+                    if ($image !== '' && @file_put_contents(IPS_GetKernelDir() . $this->SeriesFile($id, $index), $image) !== false) {
+                        $entry['f'][] = $index;
+                    }
+                }
+                sort($entry['f']);
+                $entry['done'] = $complete && $event['t'] < time() - self::FRESH;
+            }
+            $new[$id] = $entry;
+        }
+        foreach ($old as $id => $entry) {
+            $this->DeleteSeries((string) $id, $entry['f']);
+        }
+        if ($new !== $this->SeriesList()) {
+            $done = json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [];
+            $done['s'] = $new;
+            $this->WriteAttributeString('ImageEvents', (string) json_encode($done));
+        }
+    }
+
+    /** Time lapse per event {id: {f: [frame, …], done}}, kept in the attribute ImageEvents (key s). */
+    private function SeriesList(): array
+    {
+        return (json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [])['s'] ?? [];
+    }
+
+    private function SeriesFile(string $id, int $index): string
+    {
+        return 'media/zeromouse_' . $this->InstanceID . '_s_' . substr(md5($id), 0, 12) . '_' . $index . '.jpg';
+    }
+
+    private function DeleteSeries(string $id, array $frames): void
+    {
+        foreach ($frames as $index) {
+            @unlink(IPS_GetKernelDir() . $this->SeriesFile($id, (int) $index));
+        }
+    }
+
+    /** Sends the frames of one event to the tile (requested by the tile when the event is shown). */
+    private function SendSeries(string $id): void
+    {
+        $entry = $this->SeriesList()[$id] ?? null;
+        if ($entry === null) {
+            return;
+        }
+        $frames = [];
+        foreach ($entry['f'] as $index) {
+            $content = (string) @file_get_contents(IPS_GetKernelDir() . $this->SeriesFile($id, (int) $index));
+            if ($content !== '') {
+                $frames[] = 'data:image/jpeg;base64,' . base64_encode($content);
+            }
+        }
+        $this->UpdateVisualizationValue((string) json_encode(['series' => ['id' => $id, 'n' => count($entry['f']), 'frames' => $frames]], JSON_UNESCAPED_SLASHES));
+    }
+
     private function AwsCredentials(array $tokens): array
     {
         $aws = json_decode($this->ReadAttributeString('Aws'), true) ?: [];
@@ -1590,8 +1701,15 @@ class ZeroMouse extends IPSModule
     {
         $device = json_decode($this->ReadAttributeString('Device'), true) ?: [];
         $events = [];
-        foreach (array_slice($this->Events(), 0, 12) as $e) {
-            $events[] = ['id' => $e['id'], 't' => $e['t'], 'g' => $e['g'], 'text' => $this->ClassText($e['c']), 'cat' => $e['cat']];
+        $series = $this->SeriesList();
+        $prey = false;
+        foreach ($this->Events() as $i => $e) {
+            // the list of the tile, plus the last prey if it is older
+            $first = $e['g'] === 'prey' && !$prey;
+            $prey = $prey || $first;
+            if ($i < 12 || $first) {
+                $events[] = ['id' => $e['id'], 't' => $e['t'], 'g' => $e['g'], 'text' => $this->ClassText($e['c']), 'cat' => $e['cat'], 's' => count($series[$e['id']]['f'] ?? [])];
+            }
         }
         $done = json_decode($this->ReadAttributeString('ImageEvents'), true) ?: [];
         $get = fn (string $ident) => @$this->GetIDForIdent($ident) ? $this->GetValue($ident) : null;
@@ -1601,7 +1719,7 @@ class ZeroMouse extends IPSModule
             'Smart', 'Always open', 'Always block', 'Free entry', 'Block prey', 'Face detection', 'Locked', 'Open', 'Time based', 'unknown cat',
             'Protection active', 'Prey block off', 'Entries today', 'Exits today', 'Prey today', 'Prey this month', 'ago', 'Flap locks after prey', 'Prey is only detected', 'Prey message', 'Orange message in the message list',
             'Push on prey', 'Tap opens this tile with the photo', 'Statistics', 'Prey per month', 'Prey by time of day', 'Prey per cat', 'logged since', 'no prey logged yet',
-            'SureFlap only out until', 'Night mode', 'no announcements'] as $text) {
+            'SureFlap only out until', 'Night mode', 'no announcements', 'Play', 'Pause'] as $text) {
             $translations[$text] = $this->Translate($text);
         }
         $display = trim($this->ReadPropertyString('DisplayName'));
